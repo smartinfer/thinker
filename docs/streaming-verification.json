@@ -1,0 +1,319 @@
+{
+  "date": "2026-11-02",
+  "thinker_version": "0.3.1",
+  "kotha_version": "0.1.1",
+  "thinker_branch": "feature/model-stream-kotha",
+  "base_revision": "77e86e75fe1eb000f1a4b9b9625b014a1102eaec",
+  "python_regression": {
+    "tests": 575,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 2,
+    "passed": 573,
+    "includes_preexisting_untracked_catalog_tests": true
+  },
+  "kotha_regression": {
+    "passed": 1037,
+    "failed": 0,
+    "skipped": 71
+  },
+  "kotha_excluded_host_modules": {
+    "test_pl1_planner_context.py": "imports the original retail glass-box inspector at collection",
+    "test_te1_cache_telemetry.py": "imports the original retail evaluator and scoreboard at collection",
+    "test_w14_028_claim_ledger_e2e_with_real_excerpts.py": "integration with monorepo ingest/octopus/surface-provider packages",
+    "test_w14_029_claim_ledger_integration_e2e_with_real_excerpts.py": "integration with monorepo ingest/octopus/surface-provider packages"
+  },
+  "new_offline_cases": {
+    "thinker": 58,
+    "kotha": 27
+  },
+  "go_race_tests": "passed",
+  "python_go_parity_cases": 150,
+  "contract_sync": "passed",
+  "live_transport": {
+    "live_provider_calls": true,
+    "results": [
+      {
+        "route": "openai:gpt-4o-mini.chat",
+        "model": "gpt-4o-mini",
+        "protocol": "chat_completions_v1",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 5,
+            "usage": {
+              "input_tokens": 19,
+              "output_tokens": 5,
+              "total_tokens": 24,
+              "cached_input_tokens": 0,
+              "reasoning_tokens": 0,
+              "provider_data": {
+                "prompt_tokens": 19,
+                "completion_tokens": 5,
+                "total_tokens": 24,
+                "prompt_tokens_details": {
+                  "cached_tokens": 0,
+                  "audio_tokens": 0
+                },
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "audio_tokens": 0,
+                  "accepted_prediction_tokens": 0,
+                  "rejected_prediction_tokens": 0
+                }
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 3,
+            "usage": {
+              "input_tokens": 47,
+              "output_tokens": 3,
+              "total_tokens": 50,
+              "cached_input_tokens": 0,
+              "reasoning_tokens": 0,
+              "provider_data": {
+                "prompt_tokens": 47,
+                "completion_tokens": 3,
+                "total_tokens": 50,
+                "prompt_tokens_details": {
+                  "cached_tokens": 0,
+                  "audio_tokens": 0
+                },
+                "completion_tokens_details": {
+                  "reasoning_tokens": 0,
+                  "audio_tokens": 0,
+                  "accepted_prediction_tokens": 0,
+                  "rejected_prediction_tokens": 0
+                }
+              }
+            }
+          }
+        ]
+      },
+      {
+        "route": "anthropic:claude-haiku-4-5-20251001.chat",
+        "model": "claude-haiku-4-5-20251001",
+        "protocol": "messages_v1",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 4,
+            "usage": {
+              "input_tokens": 18,
+              "output_tokens": 11,
+              "total_tokens": null,
+              "reasoning_tokens": null,
+              "cached_input_tokens": 0,
+              "provider_data": {
+                "input_tokens": 18,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "output_tokens": 11,
+                "service_tier": "standard",
+                "inference_geo": "not_available",
+                "speed": "standard"
+              },
+              "cache_creation_input_tokens": 0
+            }
+          },
+          {
+            "turn": 2,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 1,
+            "usage": {
+              "input_tokens": 47,
+              "output_tokens": 4,
+              "total_tokens": null,
+              "reasoning_tokens": null,
+              "cached_input_tokens": 0,
+              "provider_data": {
+                "input_tokens": 47,
+                "cache_creation_input_tokens": 0,
+                "cache_read_input_tokens": 0,
+                "cache_creation": {
+                  "ephemeral_5m_input_tokens": 0,
+                  "ephemeral_1h_input_tokens": 0
+                },
+                "output_tokens": 4,
+                "service_tier": "standard",
+                "inference_geo": "not_available",
+                "speed": "standard"
+              },
+              "cache_creation_input_tokens": 0
+            }
+          }
+        ]
+      },
+      {
+        "route": "gemini:gemini-2-5-flash.chat",
+        "model": "gemini-2.5-flash",
+        "protocol": "generateContent_v1beta",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 2,
+            "usage": {
+              "input_tokens": 13,
+              "output_tokens": 5,
+              "total_tokens": 18,
+              "reasoning_tokens": 0,
+              "cached_input_tokens": 0,
+              "provider_data": {
+                "promptTokenCount": 13,
+                "candidatesTokenCount": 5,
+                "totalTokenCount": 18,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 13
+                  }
+                ],
+                "serviceTier": "standard"
+              }
+            }
+          },
+          {
+            "turn": 2,
+            "passed": true,
+            "status": "completed",
+            "error_code": null,
+            "text_fragments": 1,
+            "usage": {
+              "input_tokens": 35,
+              "output_tokens": 1,
+              "total_tokens": 36,
+              "reasoning_tokens": 0,
+              "cached_input_tokens": 0,
+              "provider_data": {
+                "promptTokenCount": 35,
+                "candidatesTokenCount": 1,
+                "totalTokenCount": 36,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 35
+                  }
+                ],
+                "serviceTier": "standard"
+              }
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "live_grounded_conversations": {
+    "live_provider_calls": true,
+    "synthetic_records": true,
+    "results": [
+      {
+        "route": "openai:gpt-4o-mini.chat",
+        "model": "gpt-4o-mini",
+        "protocol": "chat_completions_v1",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          },
+          {
+            "turn": 2,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          }
+        ],
+        "replay_without_model_call": true,
+        "model_calls": 4
+      },
+      {
+        "route": "anthropic:claude-haiku-4-5-20251001.chat",
+        "model": "claude-haiku-4-5-20251001",
+        "protocol": "messages_v1",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          },
+          {
+            "turn": 2,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          }
+        ],
+        "replay_without_model_call": true,
+        "model_calls": 4
+      },
+      {
+        "route": "gemini:gemini-2-5-flash.chat",
+        "model": "gemini-2.5-flash",
+        "protocol": "generateContent_v1beta",
+        "passed": true,
+        "turns": [
+          {
+            "turn": 1,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          },
+          {
+            "turn": 2,
+            "decision": "answer",
+            "citations": [
+              "plan:revision-1"
+            ],
+            "passed": true
+          }
+        ],
+        "replay_without_model_call": true,
+        "model_calls": 4
+      }
+    ]
+  },
+  "scope_notes": [
+    "OpenAI Responses and Go streaming are explicitly unsupported.",
+    "Kotha public session API remains buffered.",
+    "Live checks use synthetic records and explicit registry routes; they do not establish general model quality.",
+    "Initial live checks exposed missing role schema wiring; closed native schemas and Kotha validation were added.",
+    "Broadly worded saved-plan queries can request clarification or fall back; final live smoke uses explicit training-plan questions."
+  ]
+}

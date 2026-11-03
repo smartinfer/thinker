@@ -11,6 +11,7 @@ Author: Anjan Goswami
 
 from .core import Thinker
 from .modelcalls import model_call
+from .modelstreams import model_stream
 from .image_budget import BudgetLedger
 from .image_ledger import CompletionLedger, request_fingerprint
 from .image_models import (
@@ -25,8 +26,8 @@ from .image_pricing import estimate_image_request_cost
 from .image_runtime import map_images
 
 __all__ = [
-    "Thinker", "model_call", "ImageGenerationRequest", "ImageGenerationResponse", "ImageOutput",
+    "Thinker", "model_call", "model_stream", "ImageGenerationRequest", "ImageGenerationResponse", "ImageOutput",
     "AttemptRecord", "StructuredError", "CostEstimate", "CompletionLedger",
     "BudgetLedger", "request_fingerprint", "estimate_image_request_cost", "map_images",
 ]
-__version__ = "0.3.0"
+__version__ = "0.3.1"

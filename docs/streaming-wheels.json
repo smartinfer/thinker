@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-02",
+  "branch": "feature/model-stream-kotha",
+  "artifacts": [
+    {
+      "path": "/Users/anjan/Tools/thinker/thinker-core/dist/thinker_core-0.3.1-py3-none-any.whl",
+      "sha256": "2183baea1195937467826cdfb853e26bcf7b42ace4cc86d2650f4fdb5781d492"
+    },
+    {
+      "path": "/Users/anjan/Tools/thinker/thinker-core/dist/thinker_core-0.3.1.tar.gz",
+      "sha256": "7542bad539231538fa53a85ec411a3fa292f7ed92d708b995757844848d82017"
+    },
+    {
+      "path": "/Users/anjan/workspace/kotha/dist/kotha-0.1.1-py3-none-any.whl",
+      "sha256": "7d3f900d21095ac31ba5027a5b4c6b55f84c839b759aed1bd87f0d0df1a4a635"
+    },
+    {
+      "path": "/Users/anjan/workspace/kotha/dist/kotha-0.1.1.tar.gz",
+      "sha256": "38c292e99b90c6e825bb573fbd2a08e86055d62fcc7b2c245caf3105a1e2177c"
+    }
+  ],
+  "installed_wheel_checks": {
+    "passed": 84,
+    "skipped": 1,
+    "skip_reason": "Smriti is intentionally absent from the fresh wheel environment",
+    "source_tree_on_import_path": false,
+    "provider_sdks_installed": false,
+    "junit_tests": 85
+  },
+  "kotha_clean_base_wheel": {
+    "wheel": "kotha-0.1.1-py3-none-any.whl",
+    "sha256": "7d3f900d21095ac31ba5027a5b4c6b55f84c839b759aed1bd87f0d0df1a4a635",
+    "version": "0.1.1",
+    "clean_install": true,
+    "source_tree_on_import_path": false,
+    "provider_sdks_installed": false,
+    "examples": {
+      "kalari": {
+        "synthetic_records": true,
+        "model_mode": "scripted_fixture",
+        "decision": "answer",
+        "answer": "The saved plan schedules a walk on Tuesday and Thursday. [citation:plan:revision-1]",
+        "citations": [
+          {
+            "excerpt_id": "plan:revision-1",
+            "surface_text": "",
+            "tag": "EvidenceCitation"
+          }
+        ],
+        "request_id": "first"
+      },
+      "documents": {
+        "synthetic_records": true,
+        "model_mode": "scripted_fixture",
+        "decision": "answer",
+        "answer": "Request annual leave through your manager. [citation:handbook:leave]",
+        "citations": [
+          {
+            "excerpt_id": "handbook:leave",
+            "surface_text": "",
+            "tag": "EvidenceCitation"
+          }
+        ],
+        "request_id": "first"
+      }
+    }
+  },
+  "preserved_existing_user_files": {
+    "/Users/anjan/Tools/thinker/spec/registry.yaml": "9e8bdd68490605e164a6a14e6832179cb5569392ce4a90088cc286e36117b534",
+    "/Users/anjan/Tools/thinker/thinker-core/thinker/tests/test_catalog_token_limits.py": "232dc2806da125e6db59b3231e25d0d504a329fbc873de2941e983e2a661dcc2"
+  }
+}
