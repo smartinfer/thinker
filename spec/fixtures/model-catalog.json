@@ -1,0 +1,31 @@
+{
+  "models": {
+    "openai/gpt-6.1-sol": {
+      "access_status": "unknown",
+      "context_window_tokens": 1050000,
+      "fetched_at": "2026-11-24T00:00:00Z",
+      "inference_status": "untested",
+      "max_input_tokens": 922000,
+      "max_output_tokens": 128000,
+      "metadata_status": "verified",
+      "model": "gpt-6.1-sol",
+      "provider": "openai",
+      "reasoning_efforts": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "sources": [
+        {
+          "kind": "test_fixture",
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "url": "https://example.invalid/synthetic-model-fixture"
+        }
+      ],
+      "tool_api_formats": [
+        "responses_v1"
+      ]
+    }
+  },
+  "schema_version": "thinker.model-catalog.v1"
+}

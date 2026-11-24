@@ -202,3 +202,8 @@ Primary author: **Anjan Goswami**. Developed at **SmartInfer, Inc.**
 - [ProtoSpec](https://github.com/smartinfer/protospec) — deterministic software specification language.
 
 (Thinker and ProtoSpec are architecturally independent; neither depends on the other.)
+
+## Model metadata registry
+
+Register and refresh provider model facts separately from inference, then share
+versioned snapshots with Python and Go harnesses. See [Model catalog](docs/MODEL_CATALOG.md).

@@ -70,7 +70,10 @@ class RegistryCall(BaseModel):
     @classmethod
     def _format(cls, v):
         # Very light sanity check: provider:model.kind
-        assert v.count(":")==1 and v.count(".")==1, "call_id must be provider:model.kind"
+        provider, sep, rest = v.partition(":")
+        model, dot, kind = rest.rpartition(".")
+        if not sep or not provider or not dot or not model or ":" in rest or not kind:
+            raise ValueError("call_id must be provider:model.kind")
         return v
 
 class Catalog(BaseModel):
