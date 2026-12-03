@@ -57,6 +57,9 @@ calls:
     price: { input_per_1k: 0.00125, output_per_1k: 0.01 }   # official, catalog-verified 2026-12-03 (was 0.0: unknown priced as free)
     adapter: "openai"
     payload_style: "chat_completions_v1"
+    # GPT-5.x Chat Completions rejects max_tokens; the verified route
+    # capability maps the limit to max_completion_tokens instead.
+    token_limit_field: "max_completion_tokens"
     reasoning_effort: "high"
     max_output_tokens: 32768
     aliases: ["openai:reasoning-high"]
