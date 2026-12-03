@@ -29,4 +29,4 @@ __all__ = [
     "AttemptRecord", "StructuredError", "CostEstimate", "CompletionLedger",
     "BudgetLedger", "request_fingerprint", "estimate_image_request_cost", "map_images",
 ]
-__version__ = "0.3.0"
+__version__ = "0.3.2"

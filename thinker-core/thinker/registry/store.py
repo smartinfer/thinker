@@ -23,6 +23,26 @@ class RegistryStore:
         self._calls: Dict[str, RegistryCall] = {}
         self._aliases: Dict[str, List[str]] = {}
         self._version: Optional[RegistryVersion] = None
+        self._model_snapshot = None
+        self._model_revision = None
+
+    def load_model_catalog(self, path):
+        """Pin model facts separately from route configuration; no network I/O."""
+        from .model_catalog import read_snapshot
+        snapshot, revision = read_snapshot(path)
+        self._model_snapshot, self._model_revision = snapshot, revision
+
+    def resolve_route_with_metadata(self, call_id):
+        from copy import deepcopy
+        from .model_catalog import model_key
+        from .model_metadata import MetadataError
+        call = self.get_call(call_id)
+        if call is None:
+            raise MetadataError(f"Unknown route: {call_id}")
+        key = model_key(call.provider, call.model_id)
+        if self._model_snapshot is None or key not in self._model_snapshot["models"]:
+            raise MetadataError(f"Model is not registered: {key}; run thinker model register")
+        return call.model_copy(deep=True), deepcopy(self._model_snapshot["models"][key]), self._model_revision
 
     def apply_catalog(self, catalog: Catalog, version_id: str, source: str):
         self._calls = {c.call_id: c for c in catalog.calls}

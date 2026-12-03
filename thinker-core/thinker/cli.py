@@ -35,6 +35,9 @@ def main():
     p = argparse.ArgumentParser("thinker")
     sub = p.add_subparsers(dest="cmd", required=True)
 
+    from thinker.registry.model_catalog_cli import add_commands, handle
+    add_commands(sub)
+
     # Registry commands
     c1 = sub.add_parser("registry-validate")
     c1.add_argument("registry_yaml")
@@ -115,6 +118,8 @@ def main():
     model_turn_smoke.add_argument("--local-models", type=Path)
 
     args = p.parse_args()
+    if args.cmd in ("model", "catalog"):
+        return handle(args)
     store = RegistryStore()
 
     if args.cmd == 'qualify':
