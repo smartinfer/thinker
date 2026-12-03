@@ -339,6 +339,7 @@ calls:
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
+    reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
 
   # openai/gpt-6-luna: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: Cached input tokens are priced at 10% of the uncached input token rate.
@@ -357,6 +358,7 @@ calls:
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
+    reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
 
   # openai/gpt-6-astra: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
@@ -373,6 +375,7 @@ calls:
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: openai_effort }
 
   # openai/gpt-6.1-sol: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: Cached input tokens are priced at 5% of the uncached input token rate.
@@ -393,6 +396,7 @@ calls:
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: openai_effort }
 
   # openai/gpt-6.1-terra: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: Cached input tokens are priced at 5% of the uncached input token rate.
@@ -412,6 +416,7 @@ calls:
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
+    reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
 
   # openai/gpt-6.2-sol: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: The cache write price is for 30 minutes of retention. A 12-hour cache write costs $5 per million tokens for short-context requests at Standard pricing.
@@ -467,6 +472,7 @@ calls:
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
     reasoning_effort: "medium"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: openai_effort }
 
   # anthropic/claude-opus-5-5: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "anthropic:claude-opus-5-5.chat"
@@ -481,6 +487,7 @@ calls:
     payload_style: "messages_v1"
 
   # anthropic/claude-fable-5-2: catalog-verified limits and price (fetched 2026-12-03)
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort }
   - call_id: "anthropic:claude-fable-5-2.chat"
     provider: "anthropic"
     model_id: "claude-fable-5-2"
@@ -491,6 +498,7 @@ calls:
     price: { input_per_1k: 0.008, output_per_1k: 0.04 }
     adapter: "anthropic"
     payload_style: "messages_v1"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort }
 
   # anthropic/claude-sonnet-5-5: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "anthropic:claude-sonnet-5-5.chat"
@@ -503,6 +511,7 @@ calls:
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "anthropic"
     payload_style: "messages_v1"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort }
 
   # google/gemini-4-argon: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "gemini:gemini-4-argon.chat"
@@ -517,6 +526,7 @@ calls:
     payload_style: "generateContent_v1beta"
 
   # google/gemini-4-carbon: catalog-verified limits and price (fetched 2026-12-03)
+    reasoning: { efforts: [low, medium, high], api: gemini_level }
   - call_id: "gemini:gemini-4-carbon.chat"
     provider: "gemini"
     model_id: "gemini-4-carbon"
@@ -527,6 +537,7 @@ calls:
     price: { input_per_1k: 0.004, output_per_1k: 0.02 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
+    reasoning: { efforts: [low, medium, high], api: gemini_level }
 
   # google/gemini-4-hydrogen: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "gemini:gemini-4-hydrogen.chat"
@@ -539,6 +550,7 @@ calls:
     price: { input_per_1k: 0.0015, output_per_1k: 0.0075 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
+    reasoning: { efforts: [low, medium, high, xhigh], api: gemini_level }
 
   # google/gemini-4-neon: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "gemini:gemini-4-neon.chat"
@@ -553,6 +565,7 @@ calls:
     payload_style: "generateContent_v1beta"
 
   # google/gemini-3.1-pro-preview: catalog-verified limits and price (fetched 2026-12-03)
+    reasoning: { efforts: [low, medium, high, xhigh], api: gemini_level }
   #   price condition: input: $2.00, prompts <= 200k tokens
   #   price condition: input: $4.00, prompts > 200k tokens
   #   price condition: output: $12.00, prompts <= 200k tokens
@@ -567,6 +580,7 @@ calls:
     price: { input_per_1k: 0.002, output_per_1k: 0.012 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
+    reasoning: { efforts: [low, medium, high], api: gemini_level }
 
   # google/gemini-3.8-flash: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: input: $0.75 through December 31, 2026.
@@ -583,6 +597,7 @@ calls:
     price: { input_per_1k: 0.00075, output_per_1k: 0.00375 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
+    reasoning: { efforts: [low, medium, high], api: gemini_level }
 
   # google/gemini-3.1-flash-lite: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: input: $0.25 (text / image / video)
@@ -597,6 +612,7 @@ calls:
     price: { input_per_1k: 0.00025, output_per_1k: 0.0015 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
+    reasoning: { efforts: [minimal, low, medium, high], api: gemini_level }
 
   # together/zai-org/GLM-5.2: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "together:glm-5-2.chat"

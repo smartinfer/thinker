@@ -46,6 +46,54 @@ def portable_effort(reasoning):
     return None
 
 
+#: Native provider_options keys that already say how the model reasons; a route default never overrides them.
+NATIVE_REASONING_KEYS = (
+    "reasoning_effort",
+    "reasoning",
+    "thinking",
+    "output_config",
+    "generationConfig",
+    "chat_template_kwargs",
+)
+
+
+def resolve_reasoning(routing, route, protocol, options):
+    """Return (reasoning, effort, spec) for one call.
+
+    The call's routing.reasoning wins (an empty object sends nothing). Otherwise the
+    route's declared default (reasoning.default, else the legacy reasoning_effort)
+    is used as a portable effort, unless provider_options already carry a native
+    reasoning setting. With a route reasoning block, a portable effort must be one
+    of the route's efforts and is carried by the block's api; a native object
+    passes through unchanged. Without a block the portable mapping is unchanged.
+    """
+    from ..registry.schema import REASONING_APIS, reasoning_spec_problem
+
+    spec = getattr(route, "reasoning", None)
+    if spec is not None and not isinstance(spec, dict):
+        spec = spec.model_dump()
+    if spec is not None:
+        problem = reasoning_spec_problem(spec)
+        if problem:
+            raise UnsupportedRequest(f"Route reasoning: {problem}")
+        if spec.get("api") and protocol not in REASONING_APIS[spec["api"]]:
+            raise UnsupportedRequest(f"Route reasoning api {spec['api']} does not apply to {protocol}")
+    if "reasoning" in routing:
+        reasoning = routing["reasoning"]
+    else:
+        default = (spec or {}).get("default") or getattr(route, "reasoning_effort", None)
+        reasoning = None
+        if default and not any(k in options for k in NATIVE_REASONING_KEYS):
+            reasoning = {"effort": default}
+    effort = portable_effort(reasoning)
+    if spec is not None and effort is not None and effort not in spec.get("efforts", []):
+        offered = ", ".join(spec.get("efforts") or []) or "none"
+        raise UnsupportedRequest(
+            f"Reasoning effort {effort} is not offered by this route (offered: {offered})"
+        )
+    return reasoning, effort, spec
+
+
 def _string(value):
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
@@ -263,8 +311,9 @@ def prepare(packet, route):
     limit = settings.get("max_output_tokens", 256)
     tools = packet.get("tools", [])
     token_limit_field = getattr(route, "token_limit_field", None)
-    reasoning = routing.get("reasoning")
-    effort = portable_effort(reasoning)
+    reasoning, effort, spec = resolve_reasoning(routing, route, protocol, options)
+    api = (spec or {}).get("api")
+    budgets = (spec or {}).get("budgets") or {}
     if protocol in {"chat", "responses"}:
         output = "max_tokens" if protocol == "chat" else "max_output_tokens"
         if token_limit_field == "max_completion_tokens":
@@ -328,7 +377,9 @@ def prepare(packet, route):
         body.update(
             {k: v for k, v in settings.items() if k in {"temperature", "top_p", "seed", "stop"}}
         )
-        if effort is not None and protocol == "chat":
+        if effort is not None and api == "chat_template":
+            body["chat_template_kwargs"] = {"enable_thinking": effort != "none"}
+        elif effort is not None and protocol == "chat":
             # Chat Completions takes a top-level string, not a reasoning object.
             body["reasoning_effort"] = effort
         elif reasoning:
@@ -338,7 +389,7 @@ def prepare(packet, route):
     elif protocol == "anthropic":
         if token_limit_field:
             raise UnsupportedRequest("token_limit_field is not verified for this protocol")
-        if effort not in (None, "none"):
+        if effort not in (None, "none") and spec is None:
             raise UnsupportedRequest(
                 "Anthropic thinking needs a native thinking object; only effort none is portable"
             )
@@ -359,13 +410,18 @@ def prepare(packet, route):
         # Omitting thinking is model-dependent, so effort none disables it explicitly.
         if effort == "none":
             body["thinking"] = {"type": "disabled"}
+        elif effort is not None and api == "anthropic_effort":
+            body["thinking"] = {"type": "adaptive"}
+            body["output_config"] = {**body.get("output_config", {}), "effort": effort}
+        elif effort is not None:  # anthropic_budget
+            body["thinking"] = {"type": "enabled", "budget_tokens": budgets[effort]}
         elif reasoning:
             body["thinking"] = reasoning
         base, suffix = route.endpoint or "https://api.anthropic.com", "/messages"
     else:
         if token_limit_field:
             raise UnsupportedRequest("token_limit_field is not verified for this protocol")
-        if effort not in (None, "none"):
+        if effort not in (None, "none") and spec is None:
             raise UnsupportedRequest(
                 "Gemini thinking needs a native thinkingConfig; only effort none is portable"
             )
@@ -384,6 +440,10 @@ def prepare(packet, route):
             generation.update(responseMimeType="application/json", responseJsonSchema=schema)
         if effort == "none":
             generation["thinkingConfig"] = {"thinkingBudget": 0}
+        elif effort is not None and api == "gemini_level":
+            generation["thinkingConfig"] = {"thinkingLevel": effort}
+        elif effort is not None:  # gemini_budget
+            generation["thinkingConfig"] = {"thinkingBudget": budgets[effort]}
         elif reasoning:
             generation["thinkingConfig"] = reasoning
         body = {"contents": native, "generationConfig": generation}
