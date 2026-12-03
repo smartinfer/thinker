@@ -206,3 +206,8 @@ Primary author: **Anjan Goswami**. Developed at **SmartInfer, Inc.**
 ## Streaming model access
 
 Python `thinker.model_stream()` adds asynchronous provider streaming alongside the unchanged `model_call()` API. See [model streaming](docs/MODEL_STREAMING.md) for supported protocols, cancellation, conversation examples, and verification.
+
+## Model metadata registry
+
+Register and refresh provider model facts separately from inference, then share
+versioned snapshots with Python and Go harnesses. See [Model catalog](docs/MODEL_CATALOG.md).

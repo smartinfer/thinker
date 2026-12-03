@@ -38,11 +38,13 @@ class Thinker:
         self._image_gateway = None
     
     @classmethod
-    def from_files(cls, registry_path: str):
+    def from_files(cls, registry_path: str, *, model_catalog_path=None):
         """Create a Thinker instance from a registry file."""
         cat, sha = load_catalog(registry_path)
         store = RegistryStore()
         store.apply_catalog(cat, sha, registry_path)
+        if model_catalog_path is not None:
+            store.load_model_catalog(model_catalog_path)
         pricebook = PriceBook()
         return cls(store, pricebook)
     
