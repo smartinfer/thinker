@@ -15,11 +15,53 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const num = (v) => (v === null || v === undefined ? "—" : Number(v).toLocaleString());
-const usd = (v) => (v === null || v === undefined ? "—" : "$" + Number(v).toLocaleString(undefined, { maximumFractionDigits: 4 }));
+const usd = (v) => (v === null || v === undefined ? "—" : "$" + Number(v).toLocaleString(undefined,
+  { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 4 }));
 const day = (iso) => (iso ? iso.slice(0, 10) : "—");
 
 function fact(label, value, wide) {
   return el("div", { class: wide ? "wide" : null }, el("dt", {}, label), el("dd", {}, value));
+}
+
+const TIER_ORDER = ["batch", "flex", "priority", "fast", "ultrafast", "ultrafast_promotion"];
+const tierLabel = (t) => t.charAt(0).toUpperCase() + t.slice(1).replace(/_/g, " ");
+const minutes = (d) => parseInt(d, 10) * (d.endsWith("h") ? 60 : 1);
+const writes = (w) => (w && Object.keys(w).length
+  ? Object.entries(w).sort((a, b) => minutes(a[0]) - minutes(b[0])).map(([d, v]) => usd(v) + " (" + d + ")").join(", ")
+  : "—");
+const tokensK = (n) => (n >= 1000 ? Math.round(n / 1000) + "K" : String(n));
+
+// One row per price block (standard, then each tier); a long-context price is a row of its own under it.
+function priceTable(pr) {
+  const tiers = pr.tiers || {};
+  const names = Object.keys(tiers).sort((a, b) =>
+    ((TIER_ORDER.indexOf(a) + 1) || 99) - ((TIER_ORDER.indexOf(b) + 1) || 99) || a.localeCompare(b));
+  const rows = [];
+  const add = (label, b, cls) => {
+    rows.push(el("tr", { class: cls || null }, el("th", { scope: "row" }, label), el("td", {}, usd(b.input_per_1m)),
+      el("td", {}, usd(b.output_per_1m)), el("td", {}, usd(b.cached_input_per_1m)), el("td", {}, writes(b.cache_write_per_1m))));
+    if (b.long_context)
+      add("↳ prompt > " + tokensK(b.long_context.above_input_tokens), b.long_context, "sub");
+  };
+  add("Standard", pr);
+  for (const t of names) add(tierLabel(t), tiers[t]);
+  return el("div", { class: "prices" }, el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Per 1M"), el("th", {}, "Input"), el("th", {}, "Output"),
+      el("th", {}, "Cached"), el("th", {}, "Cache write"))),
+    el("tbody", {}, rows)));
+}
+
+function reasoning(md) {
+  const levels = md.reasoning_efforts || [];
+  if (!levels.length) return md.reasoning_default ? "default " + md.reasoning_default : "not published";
+  return levels.map((l) => (l === md.reasoning_default ? l + " (default)" : l)).join(", ");
+}
+
+function priceConditions(pr) {
+  const out = (pr.conditions || []).map((c) => "Standard: " + c);
+  for (const [t, b] of Object.entries(pr.tiers || {}))
+    for (const c of b.conditions || []) out.push(tierLabel(t) + ": " + c);
+  return out;
 }
 
 function card(m) {
@@ -35,12 +77,10 @@ function card(m) {
     fact("Context", num(md.context_window_tokens)),
     fact("Max input", num(md.max_input_tokens)),
     fact("Max output", num(md.max_output_tokens)),
-    fact("Reasoning", (md.reasoning_efforts || []).join(", ") || "—"),
-    fact("Input / 1M", pr ? usd(pr.input_per_1m) : "unknown"),
-    fact("Output / 1M", pr ? usd(pr.output_per_1m) : "unknown"),
-    fact("Cached input / 1M", pr && pr.cached_input_per_1m !== undefined ? usd(pr.cached_input_per_1m) : "—"),
     fact("Fetched", day(md.fetched_at)),
+    fact("Reasoning", m.metadata ? reasoning(md) : "—", true),
     md.resolved_model && md.resolved_model !== m.model ? fact("Resolves to", md.resolved_model, true) : null);
+  const prices = pr ? priceTable(pr) : el("p", { class: "meta" }, m.metadata ? "Price unknown (not published)" : "No catalog price");
 
   const routes = m.routes.length
     ? el("ul", { class: "routes" }, m.routes.map((r) => el("li", {},
@@ -53,9 +93,10 @@ function card(m) {
     : el("p", { class: "meta" }, "No route uses this model yet.");
 
   const more = [];
-  if (pr && pr.conditions && pr.conditions.length)
-    more.push(el("details", {}, el("summary", {}, "Price conditions (" + pr.conditions.length + ")"),
-      el("ul", {}, pr.conditions.map((c) => el("li", {}, c)))));
+  const conds = pr ? priceConditions(pr) : [];
+  if (conds.length)
+    more.push(el("details", {}, el("summary", {}, "Price conditions (" + conds.length + ")"),
+      el("ul", {}, conds.map((c) => el("li", {}, c)))));
   if (md.warnings && md.warnings.length)
     more.push(el("details", {}, el("summary", {}, "Warnings (" + md.warnings.length + ")"),
       el("ul", {}, md.warnings.map((w) => el("li", {}, w)))));
@@ -70,7 +111,7 @@ function card(m) {
       capsList.length ? el("div", { class: "chips" }, capsList.map((c) => el("span", { class: "chip" }, c))) : null,
       md.capabilities ? el("pre", {}, JSON.stringify(md.capabilities, null, 2)) : null));
 
-  return el("article", { class: "card" }, el("h3", {}, m.model), chips, facts, el("div", {}, routes), ...more);
+  return el("article", { class: "card" }, el("h3", {}, m.model), chips, facts, prices, el("div", {}, routes), ...more);
 }
 
 function matches(m, q) {

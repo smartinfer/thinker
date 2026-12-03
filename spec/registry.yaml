@@ -199,18 +199,6 @@ calls:
     payload_style: "chat_completions_v1"
     max_output_tokens: 32768
 
-  - call_id: "together:deepseek-v4-flash.chat"
-    provider: "together"
-    model_id: "deepseek-ai/DeepSeek-V4-Flash-0731"
-    kind: "chat"
-    modality: "text"
-    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
-    limits: { max_input_tokens: 131072, max_output_tokens: 4096 }
-    price: { input_per_1k: 0.00014, output_per_1k: 0.00028 }
-    adapter: "openai_compatible"
-    endpoint: "https://api.together.xyz/v1"
-    payload_style: "chat_completions_v1"
-
   - call_id: "openai:gpt-image-1-5.image_generation"
     provider: "openai"
     model_id: "gpt-image-1.5"
@@ -703,6 +691,76 @@ calls:
     caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
     price: { input_per_1k: 0.00015, output_per_1k: 0.0006 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/Qwen/Qwen4-Max: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:qwen4-max.chat"
+    provider: "together"
+    model_id: "Qwen/Qwen4-Max"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0015, output_per_1k: 0.0045 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/Qwen/Qwen3.5-9B: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:qwen3-5-9b.chat"
+    provider: "together"
+    model_id: "Qwen/Qwen3.5-9B"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 262144, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.00017, output_per_1k: 0.00025 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/deepseek-ai/DeepSeek-V4.1-Flash-1017: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:deepseek-v4-1-flash-1017.chat"
+    provider: "together"
+    model_id: "deepseek-ai/DeepSeek-V4.1-Flash-1017"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0003, output_per_1k: 0.0012 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/deepseek-ai/DeepSeek-V4.1-Flash-1017-fast: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:deepseek-v4-1-flash-1017-fast.chat"
+    provider: "together"
+    model_id: "deepseek-ai/DeepSeek-V4.1-Flash-1017-fast"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0006, output_per_1k: 0.0024 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/tencent/Hy4: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:hy4.chat"
+    provider: "together"
+    model_id: "tencent/Hy4"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.000834, output_per_1k: 0.002501 }
     adapter: "openai_compatible"
     endpoint: "https://api.together.xyz/v1"
     payload_style: "chat_completions_v1"

@@ -19,7 +19,9 @@ from .model_metadata import (MetadataError, API_ROOTS, ANTHROPIC_DOCS, GOOGLE_PR
                              TOGETHER_DOCS, anthropic_document_ids, auth_headers, fetch, google_document_ids,
                              parse_together_document, refresh, validate)
 
-VERSION = "thinker.model-catalog.v1"
+VERSION = "thinker.model-catalog.v2"
+# v2 adds tiered prices, cache writes, long-context prices and reasoning_default; a v1 snapshot is a valid v2 one
+READABLE_VERSIONS = ("thinker.model-catalog.v1", VERSION)
 DEFAULT_PATH = Path.home() / ".cache/thinker/models/catalog.json"
 
 
@@ -30,7 +32,7 @@ def model_key(provider, model):
 
 
 def validate_snapshot(data):
-    if not isinstance(data, dict) or set(data) != {"schema_version", "models"} or data["schema_version"] != VERSION or not isinstance(data["models"], dict):
+    if not isinstance(data, dict) or set(data) != {"schema_version", "models"} or data["schema_version"] not in READABLE_VERSIONS or not isinstance(data["models"], dict):
         raise MetadataError("Invalid Thinker model catalog schema")
     for key, record in data["models"].items():
         if not isinstance(record, dict) or key != model_key(record.get("provider"), record.get("model")):
@@ -74,6 +76,7 @@ def catalog_lock(path):
 
 
 def publish(path, data):
+    data = {**data, "schema_version": VERSION}
     validate_snapshot(data)
     raw = (json.dumps(data, sort_keys=True, indent=2, ensure_ascii=False) + "\n").encode()
     revision = hashlib.sha256(raw).hexdigest()

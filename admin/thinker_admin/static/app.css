@@ -56,6 +56,15 @@ h2.prov small { color: var(--muted); font-weight: 400; font-size: 13px; text-tra
 .facts dd { margin: 0; font-variant-numeric: tabular-nums; word-break: break-word; }
 .facts .wide { grid-column: 1 / -1; }
 
+.prices { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.prices table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.prices th, .prices td { padding: 4px 6px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+.prices thead th { border-top: 0; color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase;
+                   letter-spacing: .03em; }
+.prices th:first-child { text-align: left; padding-left: 0; }
+.prices tbody th { font-weight: 600; }
+.prices tr.sub th, .prices tr.sub td { color: var(--muted); font-weight: 400; border-top: 0; padding-top: 0; }
+
 .routes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .routes li { border-top: 1px solid var(--line); padding-top: 6px; }
 .routes code { font-family: var(--mono); font-size: 13px; word-break: break-all; }
