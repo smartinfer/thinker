@@ -91,11 +91,17 @@ class MetadataTests(unittest.TestCase):
         self.assertIn("401", result["warnings"][0])
 
     def test_anthropic_complete_api_needs_no_scraping(self):
+        # Limits never come from the docs when the API is complete; the docs are read only for the price, and an
+        # unavailable docs page leaves the price unknown (absent), not zero.
         def fetcher(url, headers):
-            self.assertIn("/v1/models/", url)
+            if "/v1/models/" not in url:
+                raise MetadataError("Metadata source returned HTTP 503")
             return json.dumps({"id": "claude-one", "max_input_tokens": 1000000, "max_tokens": 128000}).encode()
         result = refresh("anthropic", "claude-one", api_key="test", fetcher=fetcher)
         self.assertEqual(len(result["sources"]), 1)
+        self.assertEqual(result["field_sources"]["context_window_tokens"], ["https://api.anthropic.com/v1/models/claude-one"])
+        self.assertNotIn("pricing", result)
+        self.assertTrue(any("price" in w for w in result["warnings"]))
 
 
     def test_invalid_numeric_values_and_unknown_providers(self):

@@ -33,6 +33,7 @@ type ModelMetadata struct {
 	ReasoningEfforts    []string              `json:"reasoning_efforts,omitempty"`
 	ToolAPIFormats      []string              `json:"tool_api_formats,omitempty"`
 	Capabilities        json.RawMessage       `json:"capabilities,omitempty"`
+	Pricing             *ModelPricing         `json:"pricing,omitempty"`
 	FetchedAt           string                `json:"fetched_at"`
 	Sources             []ModelMetadataSource `json:"sources"`
 	FieldSources        map[string][]string   `json:"field_sources,omitempty"`
@@ -40,6 +41,16 @@ type ModelMetadata struct {
 	AccessStatus        string                `json:"access_status,omitempty"`
 	InferenceStatus     string                `json:"inference_status,omitempty"`
 	Warnings            []string              `json:"warnings,omitempty"`
+}
+
+// ModelPricing is the provider's published standard price per 1M tokens. Absent means unknown, never zero.
+// Conditions are the provider's stated tiers or surcharges, verbatim.
+type ModelPricing struct {
+	Currency         string   `json:"currency"`
+	InputPer1M       float64  `json:"input_per_1m"`
+	OutputPer1M      float64  `json:"output_per_1m"`
+	CachedInputPer1M *float64 `json:"cached_input_per_1m,omitempty"`
+	Conditions       []string `json:"conditions,omitempty"`
 }
 
 type ModelCatalog struct {
@@ -50,12 +61,18 @@ type ModelCatalog struct {
 
 var modelIdentity = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}$`)
 
+// Together model ids carry an organization ("zai-org/GLM-5.3"): one optional "/" in the model part.
+var providerModelIdentity = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}(/[a-zA-Z0-9][a-zA-Z0-9._-]{0,99})?$`)
+
 func (m ModelMetadata) Validate() error {
-	if !modelIdentity.MatchString(m.Provider) || !modelIdentity.MatchString(m.Model) {
+	if !modelIdentity.MatchString(m.Provider) || !providerModelIdentity.MatchString(m.Model) {
 		return fmt.Errorf("invalid model metadata identity")
 	}
 	if m.ContextWindowTokens <= 512 || m.ContextWindowTokens > 100000000 || m.MaxOutputTokens <= 0 || m.MaxOutputTokens > m.ContextWindowTokens || m.MaxInputTokens < 0 || m.MaxInputTokens > m.ContextWindowTokens || (m.MaxInputTokens > 0 && m.MaxInputTokens <= 512) {
 		return fmt.Errorf("invalid model metadata token limits")
+	}
+	if p := m.Pricing; p != nil && (p.Currency != "USD" || p.InputPer1M < 0 || p.OutputPer1M < 0 || (p.CachedInputPer1M != nil && *p.CachedInputPer1M < 0)) {
+		return fmt.Errorf("invalid model pricing")
 	}
 	if _, err := time.Parse(time.RFC3339, m.FetchedAt); err != nil || len(m.Sources) == 0 {
 		return fmt.Errorf("model metadata requires timestamp and sources")

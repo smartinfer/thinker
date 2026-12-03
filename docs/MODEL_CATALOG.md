@@ -7,12 +7,37 @@ routes, select defaults, perform paid inference, or grant qualification.
 ## Commands
 
 ```sh
-thinker model discover --provider openai
+thinker model discover --provider openai            # also: anthropic, google, together
 thinker model register --provider openai --model gpt-6.1-sol
+thinker model register --provider together --model zai-org/GLM-5.3
 thinker model inspect --provider openai --model gpt-6.1-sol
+thinker model route --provider openai --model gpt-6.1-sol \
+    --call-id openai:gpt-6-1-sol-medium.chat --reasoning-effort medium --registry spec/registry.yaml
 thinker catalog refresh --registered
 thinker catalog export --output ./models.json
 ```
+
+## Providers, sources and credentials
+
+| Provider | Discovery | Limits | Price | Credential |
+|---|---|---|---|---|
+| openai | `GET /v1/models` | model page (`developers.openai.com/api/docs/models/<id>.md`) | the page's Standard text-token table; stated surcharges kept as conditions | `OPENAI_API_KEY` (discovery needs it) |
+| anthropic | `GET /v1/models`, else the official overview's "Claude API ID" row | API `max_input_tokens`/`max_tokens`, else the overview table | the overview's Pricing row in the model's exact column ("From $…" is not a price) | `ANTHROPIC_API_KEY` (optional) |
+| google | `GET /v1beta/models` (generateContent models), else the pricing page's model sections | API `inputTokenLimit`/`outputTokenLimit` (required: Google publishes limits through its API only) | `aistudio.google.com/docs/pricing.md.txt`, Standard tab, paid tier; the first amount is the price, prompt-size or date tiers are kept as conditions | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
+| together | `GET /v1/models` (chat), else the serverless-models table | the table's context length: one shared input+output window (recorded as both, with a warning) | the table's input / cached input / output prices | `TOGETHER_API_KEY` (optional) |
+
+Together model ids keep their organization (`together/zai-org/GLM-5.3`). A documentation fallback is reported in
+the discovery result (`source`, `warning`).
+
+**Prices.** `pricing` is `{currency: "USD", input_per_1m, output_per_1m, cached_input_per_1m?, conditions?}`,
+read only from the provider's official page for the exact model. A price that cannot be read exactly is
+**absent** (unknown, with a warning), never zero.
+
+**Routes.** `thinker model route` renders a registry route from a registered record: limits and price from the
+catalog, the provider's adapter and payload style, reasoning effort only if the model lists it. It refuses a
+model without an official price, and for Together requires `--max-output-tokens` (the operating output cap; the
+published window is shared). `--registry PATH` replaces the route with the same `call_id` (only the generator's
+own note lines go with it) or appends it.
 
 All commands except discovery accept `--catalog PATH`. The default is
 `~/.cache/thinker/models/catalog.json`. `model ensure` is an initialization helper:
@@ -38,12 +63,13 @@ thinker model register --provider private --model my-model \
 
 Those records are labelled `explicit`, are not overwritten by bulk refresh, and
 do not claim vendor verification. Account quotas, prices, and deployment-specific
-restrictions are not inferred. Use a distinct deployment identity or an explicit
+restrictions are not inferred (prices come only from the official
+pages above). Use a distinct deployment identity or an explicit
 route override when a proxy imposes smaller limits than the upstream model.
 
 ## Sources and admission
 
-Automatic acquisition supports OpenAI and Anthropic text/tool models. It first
+Automatic acquisition supports OpenAI, Anthropic, Google and Together text/tool models. It first
 uses explicit API fields and fills missing facts from official documentation.
 OpenAI model pages are also checked for explicit tool API restrictions and
 reasoning settings. API/document conflicts or unparseable limits fail closed.

@@ -3,20 +3,26 @@ import json
 import os
 from pathlib import Path
 
-from .model_catalog import (DEFAULT_PATH, atomic_write, discover, ensure_model,
-                            inspect_model, read_snapshot, refresh_registered)
-from .model_metadata import MetadataError, explicit_metadata
+from .model_catalog import (DEFAULT_PATH, atomic_write, discover, ensure_model, inspect_model, lookup,
+                            read_snapshot, refresh_registered, route_entry, write_route)
+from .model_metadata import KEY_ENV, MetadataError, explicit_metadata
 
 
 def add_commands(sub):
     model = sub.add_parser("model", help="Register and inspect provider model metadata")
     actions = model.add_subparsers(dest="model_action", required=True)
-    for action in ("discover", "register", "ensure", "inspect"):
+    for action in ("discover", "register", "ensure", "inspect", "route"):
         command = actions.add_parser(action)
         command.add_argument("--provider", required=True)
         if action != "discover":
             command.add_argument("--model", required=True)
             command.add_argument("--catalog", type=Path, default=DEFAULT_PATH)
+        if action == "route":
+            command.add_argument("--call-id")
+            command.add_argument("--reasoning-effort")
+            command.add_argument("--max-output-tokens", type=int, help="route-level per-call output default")
+            command.add_argument("--alias", action="append", default=[])
+            command.add_argument("--registry", type=Path, help="write into this route file (replace by call_id)")
         if action in ("register", "ensure"):
             command.add_argument("--offline", action="store_true")
             command.add_argument("--context-window-tokens", type=int)
@@ -33,11 +39,21 @@ def add_commands(sub):
 
 
 def handle(args):
-    credentials = {"openai": os.environ.get("OPENAI_API_KEY"), "anthropic": os.environ.get("ANTHROPIC_API_KEY")}
+    credentials = {provider: next((os.environ[name] for name in names if os.environ.get(name)), None)
+                   for provider, names in KEY_ENV.items()}
     try:
         if args.cmd == "model":
             if args.model_action == "discover":
-                result = {"provider": args.provider, "models": discover(args.provider, credentials.get(args.provider))}
+                result = {"provider": args.provider, **discover(args.provider, credentials.get(args.provider), detailed=True)}
+            elif args.model_action == "route":
+                record, revision = lookup(args.catalog, args.provider, args.model)
+                entry = route_entry(record, call_id=args.call_id, reasoning_effort=args.reasoning_effort,
+                                    max_output_tokens=args.max_output_tokens, aliases=args.alias)
+                if args.registry is None:
+                    print(entry, end="")
+                    return
+                result = {"call_id": write_route(args.registry, entry), "registry": str(args.registry),
+                          "catalog_revision": revision}
             elif args.model_action == "inspect":
                 result = inspect_model(args.catalog, args.provider, args.model)
             else:

@@ -2,6 +2,7 @@ package thinker
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +54,21 @@ func TestModelCatalogSharedSnapshot(t *testing.T) {
 	m.ContextWindowTokens, m.MaxInputTokens, m.MaxOutputTokens = 10000, 0, 1000
 	if n, err := m.InputBudget(1000, 512); err != nil || n != 8488 {
 		t.Fatalf("small model budget: %d %v", n, err)
+	}
+}
+
+func TestModelCatalogPricingAndOrganizationModelIDs(t *testing.T) {
+	raw := []byte(`{"schema_version":"thinker.model-catalog.v1","models":{"together/zai-org/GLM-9":{"provider":"together","model":"zai-org/GLM-9","context_window_tokens":1048575,"max_output_tokens":1048575,"pricing":{"currency":"USD","input_per_1m":1.4,"output_per_1m":4.4,"cached_input_per_1m":0.26},"fetched_at":"2026-12-03T00:00:00Z","sources":[{"url":"https://docs.together.ai/docs/serverless-models.md","sha256":"` + strings.Repeat("a", 64) + `","kind":"official_docs"}]}}}`)
+	catalog, err := ParseModelCatalog(raw)
+	if err != nil {
+		t.Fatalf("parse: %v", err)
+	}
+	m := catalog.Models["together/zai-org/GLM-9"]
+	if m.Pricing == nil || m.Pricing.InputPer1M != 1.4 || *m.Pricing.CachedInputPer1M != 0.26 {
+		t.Fatalf("pricing not read: %+v", m.Pricing)
+	}
+	bad := strings.Replace(string(raw), `"currency":"USD"`, `"currency":"EUR"`, 1)
+	if _, err := ParseModelCatalog([]byte(bad)); err == nil {
+		t.Fatal("a non-USD price must be refused")
 	}
 }

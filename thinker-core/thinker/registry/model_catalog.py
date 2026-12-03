@@ -12,16 +12,19 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import re
 import urllib.parse
 
-from .model_metadata import MetadataError, API_ROOTS, MODEL_ID, fetch, refresh, validate
+from .model_metadata import (MetadataError, API_ROOTS, ANTHROPIC_DOCS, GOOGLE_PRICING, MODEL_ID, PROVIDER_MODEL_ID,
+                             TOGETHER_DOCS, anthropic_document_ids, auth_headers, fetch, google_document_ids,
+                             parse_together_document, refresh, validate)
 
 VERSION = "thinker.model-catalog.v1"
 DEFAULT_PATH = Path.home() / ".cache/thinker/models/catalog.json"
 
 
 def model_key(provider, model):
-    if not isinstance(provider, str) or not MODEL_ID.fullmatch(provider) or not isinstance(model, str) or not MODEL_ID.fullmatch(model):
+    if not isinstance(provider, str) or not MODEL_ID.fullmatch(provider) or not isinstance(model, str) or not PROVIDER_MODEL_ID.fullmatch(model):
         raise MetadataError("Invalid provider/model identity")
     return f"{provider}/{model}"
 
@@ -156,12 +159,55 @@ def inspect_model(path, provider, model):
     return {"metadata": record, "catalog_revision": revision, "age_seconds": max(0, age), "refresh_recommended": age > 86400}
 
 
-def discover(provider, api_key, *, fetcher=fetch):
-    """List accessible candidates without inventing metadata or activating routes."""
-    if provider not in API_ROOTS or not api_key:
-        raise MetadataError("Discovery requires a supported provider and its API credential")
-    headers = {"Authorization": "Bearer " + api_key} if provider == "openai" else {"x-api-key": api_key, "anthropic-version": "2023-06-01"}
+def discover(provider, api_key, *, fetcher=fetch, detailed=False):
+    """List accessible candidates without inventing metadata or activating routes.
+
+    With a working credential the provider API is the source. Without one (or when it is refused), Anthropic,
+    Google and Together fall back to their official public documentation, and the result says so."""
+    if provider not in API_ROOTS:
+        raise MetadataError("Discovery supports openai, anthropic, google and together")
+    warning = None
+    if api_key:
+        try:
+            models = _discover_api(provider, api_key, fetcher)
+            return {"models": models, "source": API_ROOTS[provider]} if detailed else models
+        except MetadataError as exc:
+            if provider == "openai":
+                raise
+            warning = f"{exc}; listed from public documentation instead"
+    elif provider == "openai":
+        raise MetadataError("OpenAI discovery requires OPENAI_API_KEY")
+    url = {"anthropic": ANTHROPIC_DOCS, "google": GOOGLE_PRICING, "together": TOGETHER_DOCS}[provider]
+    raw = fetcher(url, None)
+    models = {"anthropic": anthropic_document_ids, "google": google_document_ids,
+              "together": lambda r: parse_together_document(r)}[provider](raw)
+    if not detailed:
+        return models
+    return {"models": models, "source": url, **({"warning": warning} if warning else {
+        "warning": "no credential: listed from public documentation"})}
+
+
+def _discover_api(provider, api_key, fetcher):
+    headers = auth_headers(provider, api_key)
     result, seen = [], set()
+    if provider == "together":                       # one unpaginated list of every model type
+        page = json.loads(fetcher(API_ROOTS[provider], headers))
+        items = page if isinstance(page, list) else page.get("data", [])
+        return sorted({item["id"] for item in items if isinstance(item, dict) and item.get("type") == "chat"})
+    if provider == "google":
+        url = API_ROOTS[provider] + "?pageSize=1000"
+        for _ in range(100):
+            page = json.loads(fetcher(url, headers))
+            for item in page.get("models", []):
+                name = item.get("name", "").removeprefix("models/")
+                if "generateContent" in (item.get("supportedGenerationMethods") or []) and name not in seen:
+                    model_key(provider, name)
+                    result.append(name)
+                    seen.add(name)
+            if not page.get("nextPageToken"):
+                return sorted(result)
+            url = API_ROOTS[provider] + "?pageSize=1000&" + urllib.parse.urlencode({"pageToken": page["nextPageToken"]})
+        raise MetadataError("Model discovery exceeded page limit")
     url = API_ROOTS[provider] + "?limit=100" if provider == "anthropic" else API_ROOTS[provider]
     for _ in range(100):
         try:
@@ -179,6 +225,97 @@ def discover(provider, api_key, *, fetcher=fetch):
             if next_url == url:
                 raise MetadataError("Model discovery pagination did not advance")
             url = next_url
+        except MetadataError:
+            raise                                    # the source's own failure (e.g. HTTP 401), not a parse error
         except (KeyError, TypeError, ValueError) as exc:
             raise MetadataError("Invalid provider model list") from exc
     raise MetadataError("Model discovery exceeded page limit")
+
+
+# --- routes from registered metadata --------------------------------------------------------------------------
+_ROUTE_SHAPE = {   # provider -> (route provider, adapter, payload style, endpoint, base capabilities)
+    "openai": ("openai", "openai", "chat_completions_v1", None,
+               ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
+                "tool_result_continuation", "provider_continuation"]),
+    "anthropic": ("anthropic", "anthropic", "messages_v1", None,
+                  ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
+                   "tool_result_continuation"]),
+    "google": ("gemini", "gemini", "generateContent_v1beta", None,
+               ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
+                "tool_result_continuation", "provider_continuation"]),
+    "together": ("together", "openai_compatible", "chat_completions_v1", "https://api.together.xyz/v1",
+                 ["model_turn_v1", "multiple_tool_calls", "tool_result_continuation"]),
+}
+
+
+def route_call_id(provider, model, suffix=""):
+    slug = model.split("/")[-1].lower().replace(".", "-")
+    return f"{_ROUTE_SHAPE[provider][0]}:{slug}{suffix}.chat"
+
+
+def route_entry(record, *, call_id=None, reasoning_effort=None, max_output_tokens=None, aliases=()):
+    """A registry route for a registered model: limits and price from the catalog record. A model without an
+    exact official price gets no route (an unknown price is never written as zero)."""
+    provider, model = record["provider"], record["model"]
+    if provider not in _ROUTE_SHAPE:
+        raise MetadataError(f"No route shape for provider {provider}")
+    pricing = record.get("pricing")
+    if not pricing:
+        raise MetadataError(f"{provider}/{model} has no official price; a route cannot be priced (unknown is not zero)")
+    route_provider, adapter, payload, endpoint, caps = _ROUTE_SHAPE[provider]
+    caps = list(caps)
+    if provider == "together":
+        found = record.get("capabilities") or {}
+        if found.get("function calling"):
+            caps.insert(1, "tools")
+        if found.get("structured outputs") or found.get("json mode"):
+            caps.insert(1, "json_mode")
+    out_limit = record["max_output_tokens"]
+    if provider == "together":
+        # Together publishes one shared window and no separate output cap: the route's output limit is the
+        # operating cap (--max-output-tokens), never the whole window
+        if not max_output_tokens:
+            raise MetadataError("Together publishes no output cap: give the route's --max-output-tokens")
+        out_limit = min(int(max_output_tokens), record["max_output_tokens"])
+    efforts = record.get("reasoning_efforts") or []
+    if provider == "openai" and efforts:
+        caps.append("reasoning_effort")
+    if reasoning_effort and reasoning_effort not in efforts:
+        raise MetadataError(f"{model} does not list reasoning effort {reasoning_effort!r}")
+    lines = [f'  - call_id: "{call_id or route_call_id(provider, model)}"',
+             f'    provider: "{route_provider}"', f'    model_id: "{model}"', '    kind: "chat"',
+             '    modality: "text"', "    caps: [" + ",".join(f'"{c}"' for c in caps) + "]",
+             f"    limits: {{ max_input_tokens: {record.get('max_input_tokens') or record['context_window_tokens']}, "
+             f"max_output_tokens: {out_limit} }}",
+             f"    price: {{ input_per_1k: {pricing['input_per_1m'] / 1000:g}, output_per_1k: {pricing['output_per_1m'] / 1000:g} }}",
+             f'    adapter: "{adapter}"']
+    if endpoint:
+        lines.append(f'    endpoint: "{endpoint}"')
+    lines.append(f'    payload_style: "{payload}"')
+    if provider == "openai":
+        lines.append('    token_limit_field: "max_completion_tokens"')
+    if reasoning_effort:
+        lines.append(f'    reasoning_effort: "{reasoning_effort}"')
+    if max_output_tokens:
+        lines.append(f"    max_output_tokens: {int(max_output_tokens)}")
+    if aliases:
+        lines.append("    aliases: [" + ",".join(f'"{a}"' for a in aliases) + "]")
+    note = [f"  # {provider}/{model}: catalog-verified limits and price (fetched {record['fetched_at'][:10]})"]
+    note += [f"  #   price condition: {c}" for c in (pricing.get("conditions") or [])]
+    return "\n".join(note + lines) + "\n"
+
+
+def write_route(registry_path, entry):
+    """Insert `entry` into a registry file, replacing the route with the same call_id; comments elsewhere stay."""
+    path = Path(registry_path)
+    text = path.read_text()
+    call_id = re.search(r'call_id: "([^"]+)"', entry).group(1)
+    # only this generator's own note lines go with the route; hand-written comments above it stay
+    note = r'(?:^  # (?:[a-z]+/\S+: catalog-verified|  price condition:)[^\n]*\n)*'
+    block = re.compile(note + r'^  - call_id: "' + re.escape(call_id) + r'"\n(?:^    [^\n]*\n)*', re.M)
+    if block.search(text):
+        text = block.sub(lambda _m: entry, text, count=1)
+    else:
+        text = text.rstrip("\n") + "\n\n" + entry
+    atomic_write(path, text.encode())
+    return call_id
