@@ -54,7 +54,7 @@ calls:
     modality: "text"
     caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
     limits: { max_input_tokens: 400000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.0, output_per_1k: 0.0 }
+    price: { input_per_1k: 0.00125, output_per_1k: 0.01 }   # official, catalog-verified 2026-12-03 (was 0.0: unknown priced as free)
     adapter: "openai"
     payload_style: "chat_completions_v1"
     reasoning_effort: "high"
@@ -154,41 +154,47 @@ calls:
   # caps below are the CLAIMED transport interface; conformance smoke verifies
   # them. No code.fast/code.strong aliases: the Dolphin Service Catalog maps
   # logical tiers to these call_ids, not the registry.
+  # together/zai-org/GLM-5.3-Flash: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "together:glm-5-3-flash.chat"
     provider: "together"
     model_id: "zai-org/GLM-5.3-Flash"
     kind: "chat"
     modality: "text"
     caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
-    limits: { max_input_tokens: 131072, max_output_tokens: 4096 }
+    limits: { max_input_tokens: 1048575, max_output_tokens: 32768 }
     price: { input_per_1k: 0.00015, output_per_1k: 0.0005 }
     adapter: "openai_compatible"
     endpoint: "https://api.together.xyz/v1"
     payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
 
+  # together/zai-org/GLM-5.3: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "together:glm-5-3.chat"
     provider: "together"
     model_id: "zai-org/GLM-5.3"
     kind: "chat"
     modality: "text"
     caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
-    limits: { max_input_tokens: 131072, max_output_tokens: 4096 }
+    limits: { max_input_tokens: 1048575, max_output_tokens: 32768 }
     price: { input_per_1k: 0.0014, output_per_1k: 0.0044 }
     adapter: "openai_compatible"
     endpoint: "https://api.together.xyz/v1"
     payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
 
+  # together/moonshotai/Kimi-K3: catalog-verified limits and price (fetched 2026-12-03)
   - call_id: "together:kimi-k3.chat"
     provider: "together"
     model_id: "moonshotai/Kimi-K3"
     kind: "chat"
     modality: "text"
     caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
-    limits: { max_input_tokens: 131072, max_output_tokens: 4096 }
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
     price: { input_per_1k: 0.003, output_per_1k: 0.015 }
     adapter: "openai_compatible"
     endpoint: "https://api.together.xyz/v1"
     payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
 
   - call_id: "together:deepseek-v4-flash.chat"
     provider: "together"
@@ -324,3 +330,377 @@ calls:
       per_image_by_size: { "1K": 0.045, "2K": 0.09 }
     adapter: "seedream_image"
     payload_style: "byteplus_modelark_images_v3"
+
+  # openai/gpt-6-sol: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Cached input tokens are priced at 10% of the uncached input token rate.
+  #   price condition: Cache writes are billed at 1.25x the uncached input token rate.
+  #   price condition: Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Regional processing adds a 10% premium where available.
+  #   price condition: Batch and Flex are priced at 50% of Standard rates. Fast mode is priced at 2x the applicable rates.
+  - call_id: "openai:gpt-6-sol.chat"
+    provider: "openai"
+    model_id: "gpt-6-sol"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6-luna: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Cached input tokens are priced at 10% of the uncached input token rate.
+  #   price condition: Cache writes are billed at 1.25x the uncached input token rate.
+  #   price condition: Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Regional processing adds a 10% premium where available. EU data residency is available with Standard, Fast, Flex, and Batch processing.
+  #   price condition: Batch and Flex are priced at 50% of Standard rates. Fast mode is priced at 2x the applicable rates.
+  - call_id: "openai:gpt-6-luna.chat"
+    provider: "openai"
+    model_id: "gpt-6-luna"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.0001, output_per_1k: 0.0005 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6-astra: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Cache writes are billed at 1.25x the uncached input token rate.
+  #   price condition: Batch and Flex are priced at 50% of Standard rates. Fast mode is priced at 2x the applicable rates.
+  - call_id: "openai:gpt-6-astra.chat"
+    provider: "openai"
+    model_id: "gpt-6-astra"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.01, output_per_1k: 0.05 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6.1-sol: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Cached input tokens are priced at 5% of the uncached input token rate.
+  #   price condition: Cache writes are billed at 1.25x the uncached input token rate.
+  #   price condition: API prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Fast mode prices are 2x Standard. Batch and Flex prices are 50% lower than Standard.
+  #   price condition: Ultrafast mode prices are 6x Standard.
+  #   price condition: Regional processing adds a 10% premium where available.
+  #   price condition: GPT-6.1 Sol uses a default context window of 500K tokens in Codex and ChatGPT Work. Usage drawn from your subscription has no long-context surcharge. See [Codex pricing](/codex/pricing).
+  - call_id: "openai:gpt-6-1-sol.chat"
+    provider: "openai"
+    model_id: "gpt-6.1-sol"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6.1-terra: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Cached input tokens are priced at 5% of the uncached input token rate.
+  #   price condition: Cache-write prices shown use 30-minute retention. Standard cache writes cost $1.25 per million tokens for 30-minute retention and $2.50 for 12-hour retention, before long-context adjustments.
+  #   price condition: Prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Batch and Flex prices are 50% lower than Standard.
+  #   price condition: Regional processing adds a 10% premium where available.
+  #   price condition: Fast mode prices are 2x Standard.
+  - call_id: "openai:gpt-6-1-terra.chat"
+    provider: "openai"
+    model_id: "gpt-6.1-terra"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.001, output_per_1k: 0.005 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6.2-sol: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: The cache write price is for 30 minutes of retention. A 12-hour cache write costs $5 per million tokens for short-context requests at Standard pricing.
+  #   price condition: For requests with more than 272K input tokens, input and cache rates double and output costs 1.5 times the short-context rate for the full request.
+  #   price condition: Batch costs 50% of Standard rates. Fast mode costs twice the Standard rate for the same context length.
+  #   price condition: Ultrafast costs 3 times the Standard rate through February 28, 2027, and 6 times the Standard rate starting March 1, 2027 (Pacific time).
+  - call_id: "openai:gpt-6-2-sol.chat"
+    provider: "openai"
+    model_id: "gpt-6.2-sol"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6.2-astra: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: The cache write price is for 30 minutes of retention. A 12-hour cache write costs $20 per million tokens for short-context requests at Standard pricing.
+  #   price condition: For requests with more than 272K input tokens, input and cache rates double and output costs 1.5 times the short-context rate for the full request.
+  #   price condition: Batch costs 50% of Standard rates. Fast mode costs twice the Standard rate for the same context length.
+  #   price condition: Ultrafast costs 3 times the Standard rate through February 28, 2027, and 6 times the Standard rate starting March 1, 2027 (Pacific time).
+  - call_id: "openai:gpt-6-2-astra.chat"
+    provider: "openai"
+    model_id: "gpt-6.2-astra"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.008, output_per_1k: 0.04 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+
+  # openai/gpt-6.1-sol: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: Cached input tokens are priced at 5% of the uncached input token rate.
+  #   price condition: Cache writes are billed at 1.25x the uncached input token rate.
+  #   price condition: API prompts with more than 272K input tokens are priced at 2x input and cache rates and 1.5x output for the full request.
+  #   price condition: Fast mode prices are 2x Standard. Batch and Flex prices are 50% lower than Standard.
+  #   price condition: Ultrafast mode prices are 6x Standard.
+  #   price condition: Regional processing adds a 10% premium where available.
+  #   price condition: GPT-6.1 Sol uses a default context window of 500K tokens in Codex and ChatGPT Work. Usage drawn from your subscription has no long-context surcharge. See [Codex pricing](/codex/pricing).
+  - call_id: "openai:gpt-6-1-sol-medium.chat"
+    provider: "openai"
+    model_id: "gpt-6.1-sol"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai"
+    payload_style: "chat_completions_v1"
+    token_limit_field: "max_completion_tokens"
+    reasoning_effort: "medium"
+
+  # anthropic/claude-opus-5-5: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "anthropic:claude-opus-5-5.chat"
+    provider: "anthropic"
+    model_id: "claude-opus-5-5"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    adapter: "anthropic"
+    payload_style: "messages_v1"
+
+  # anthropic/claude-fable-5-2: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "anthropic:claude-fable-5-2.chat"
+    provider: "anthropic"
+    model_id: "claude-fable-5-2"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.008, output_per_1k: 0.04 }
+    adapter: "anthropic"
+    payload_style: "messages_v1"
+
+  # anthropic/claude-sonnet-5-5: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "anthropic:claude-sonnet-5-5.chat"
+    provider: "anthropic"
+    model_id: "claude-sonnet-5-5"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "anthropic"
+    payload_style: "messages_v1"
+
+  # google/gemini-4-argon: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "gemini:gemini-4-argon.chat"
+    provider: "gemini"
+    model_id: "gemini-4-argon"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-4-carbon: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "gemini:gemini-4-carbon.chat"
+    provider: "gemini"
+    model_id: "gemini-4-carbon"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-4-hydrogen: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "gemini:gemini-4-hydrogen.chat"
+    provider: "gemini"
+    model_id: "gemini-4-hydrogen"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
+    price: { input_per_1k: 0.0015, output_per_1k: 0.0075 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-4-neon: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "gemini:gemini-4-neon.chat"
+    provider: "gemini"
+    model_id: "gemini-4-neon"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
+    price: { input_per_1k: 0.003, output_per_1k: 0.015 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-3.1-pro-preview: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: input: $2.00, prompts <= 200k tokens
+  #   price condition: input: $4.00, prompts > 200k tokens
+  #   price condition: output: $12.00, prompts <= 200k tokens
+  #   price condition: output: $18.00, prompts > 200k
+  - call_id: "gemini:gemini-3-1-pro-preview.chat"
+    provider: "gemini"
+    model_id: "gemini-3.1-pro-preview"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.012 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-3.8-flash: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: input: $0.75 through December 31, 2026.
+  #   price condition: input: $1.50 starting January 1, 2027.
+  #   price condition: output: $3.75 through December 31, 2026.
+  #   price condition: output: $7.50 starting January 1, 2027.
+  - call_id: "gemini:gemini-3-8-flash.chat"
+    provider: "gemini"
+    model_id: "gemini-3.8-flash"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
+    price: { input_per_1k: 0.00075, output_per_1k: 0.00375 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # google/gemini-3.1-flash-lite: catalog-verified limits and price (fetched 2026-12-03)
+  #   price condition: input: $0.25 (text / image / video)
+  #   price condition: input: $0.50 (audio)
+  - call_id: "gemini:gemini-3-1-flash-lite.chat"
+    provider: "gemini"
+    model_id: "gemini-3.1-flash-lite"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
+    price: { input_per_1k: 0.00025, output_per_1k: 0.0015 }
+    adapter: "gemini"
+    payload_style: "generateContent_v1beta"
+
+  # together/zai-org/GLM-5.2: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:glm-5-2.chat"
+    provider: "together"
+    model_id: "zai-org/GLM-5.2"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1048575, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0014, output_per_1k: 0.0044 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/moonshotai/Kimi-K3.1-Pro: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:kimi-k3-1-pro.chat"
+    provider: "together"
+    model_id: "moonshotai/Kimi-K3.1-Pro"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/deepseek-ai/DeepSeek-V4.1-Flash: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:deepseek-v4-1-flash.chat"
+    provider: "together"
+    model_id: "deepseek-ai/DeepSeek-V4.1-Flash"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0003, output_per_1k: 0.0012 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/Qwen/Qwen3.7-Plus: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:qwen3-7-plus.chat"
+    provider: "together"
+    model_id: "Qwen/Qwen3.7-Plus"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.00032, output_per_1k: 0.00128 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/Qwen/Qwen3.6-Plus: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:qwen3-6-plus.chat"
+    provider: "together"
+    model_id: "Qwen/Qwen3.6-Plus"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.0005, output_per_1k: 0.003 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/Qwen/Qwen3.8-Flash: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:qwen3-8-flash.chat"
+    provider: "together"
+    model_id: "Qwen/Qwen3.8-Flash"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1000000, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.00015, output_per_1k: 0.00047 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
+
+  # together/MiniMaxAI/MiniMax-M3.1-Flash: catalog-verified limits and price (fetched 2026-12-03)
+  - call_id: "together:minimax-m3-1-flash.chat"
+    provider: "together"
+    model_id: "MiniMaxAI/MiniMax-M3.1-Flash"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
+    limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
+    price: { input_per_1k: 0.00015, output_per_1k: 0.0006 }
+    adapter: "openai_compatible"
+    endpoint: "https://api.together.xyz/v1"
+    payload_style: "chat_completions_v1"
+    max_output_tokens: 32768
