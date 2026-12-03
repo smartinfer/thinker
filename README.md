@@ -203,6 +203,10 @@ Primary author: **Anjan Goswami**. Developed at **SmartInfer, Inc.**
 
 (Thinker and ProtoSpec are architecturally independent; neither depends on the other.)
 
+## Streaming model access
+
+Python `thinker.model_stream()` adds asynchronous provider streaming alongside the unchanged `model_call()` API. See [model streaming](docs/MODEL_STREAMING.md) for supported protocols, cancellation, conversation examples, and verification.
+
 ## Model metadata registry
 
 Register and refresh provider model facts separately from inference, then share
