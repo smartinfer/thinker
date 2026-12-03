@@ -1,0 +1,8 @@
+#!/bin/sh
+# Thinker admin: a local, read-only web view of registered providers, models and their metadata.
+#   admin/thinker-admin [--port 8790] [--no-open] [--registry PATH] [--catalog PATH]
+# Runs with Thinker's own environment (../.venv, or THINKER_PYTHON) and opens the browser.
+HERE=$(cd "$(dirname "$0")" && pwd)
+PY=${THINKER_PYTHON:-$HERE/../.venv/bin/python}
+[ -x "$PY" ] || { echo "Thinker's Python not found at $PY (set THINKER_PYTHON)"; exit 1; }
+exec env PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" "$PY" -m thinker_admin.server "$@"
