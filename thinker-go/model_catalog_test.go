@@ -72,3 +72,35 @@ func TestModelCatalogPricingAndOrganizationModelIDs(t *testing.T) {
 		t.Fatal("a non-USD price must be refused")
 	}
 }
+
+func TestModelCatalogV2TiersCacheWritesAndReasoningDefault(t *testing.T) {
+	src := `"sources":[{"url":"https://developers.openai.com/api/docs/pricing.md","sha256":"` + strings.Repeat("a", 64) + `","kind":"official_docs"}]`
+	pricing := `{"currency":"USD","input_per_1m":2,"output_per_1m":10,"cached_input_per_1m":0.1,"cache_write_per_1m":{"30m":2.5,"12h":5},"long_context":{"above_input_tokens":272000,"input_per_1m":4,"output_per_1m":15},"conditions":["stated"],"tiers":{"batch":{"input_per_1m":1,"output_per_1m":5},"fast":{"input_per_1m":4,"output_per_1m":20,"conditions":["x"]}}}`
+	doc := func(p, def string) []byte {
+		return []byte(`{"schema_version":"thinker.model-catalog.v2","models":{"openai/ex-6":{"provider":"openai","model":"ex-6","context_window_tokens":400000,"max_output_tokens":128000,"reasoning_efforts":["low","medium"],"reasoning_default":"` + def + `","pricing":` + p + `,"fetched_at":"2026-12-03T00:00:00Z",` + src + `}}}`)
+	}
+	catalog, err := ParseModelCatalog(doc(pricing, "medium"))
+	if err != nil {
+		t.Fatalf("parse v2: %v", err)
+	}
+	p := catalog.Models["openai/ex-6"].Pricing
+	if p.InputPer1M != 2 || p.CacheWritePer1M["12h"] != 5 || p.LongContext.AboveInputTokens != 272000 || p.Tiers["fast"].OutputPer1M != 20 {
+		t.Fatalf("v2 pricing not read: %+v", p)
+	}
+	for _, bad := range []string{
+		strings.Replace(pricing, `"batch"`, `"Batch!"`, 1),
+		strings.Replace(pricing, `"30m"`, `"forever"`, 1),
+		strings.Replace(pricing, `"above_input_tokens":272000`, `"above_input_tokens":0`, 1),
+		strings.Replace(pricing, `"input_per_1m":1,`, `"input_per_1m":-1,`, 1),
+	} {
+		if _, err := ParseModelCatalog(doc(bad, "medium")); err == nil {
+			t.Fatalf("malformed v2 pricing accepted: %s", bad)
+		}
+	}
+	if _, err := ParseModelCatalog(doc(pricing, "max")); err == nil {
+		t.Fatal("a reasoning default outside the listed efforts must be refused")
+	}
+	if _, err := ParseModelCatalog([]byte(strings.Replace(string(doc(pricing, "medium")), "model-catalog.v2", "model-catalog.v9", 1))); err == nil {
+		t.Fatal("an unknown schema version must be refused")
+	}
+}

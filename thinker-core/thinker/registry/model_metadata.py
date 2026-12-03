@@ -14,9 +14,15 @@ import urllib.request
 
 
 OPENAI_DOCS = "https://developers.openai.com/api/docs/models/"
+OPENAI_PRICING = "https://developers.openai.com/api/docs/pricing.md"
 ANTHROPIC_DOCS = "https://platform.claude.com/docs/en/models/overview"
+ANTHROPIC_PRICING = "https://platform.claude.com/docs/en/about-claude/pricing"
+ANTHROPIC_EFFORT = "https://platform.claude.com/docs/en/build-with-claude/effort"
 GOOGLE_PRICING = "https://aistudio.google.com/docs/pricing.md.txt"   # moved from ai.google.dev (301)
+GOOGLE_THINKING = "https://aistudio.google.com/docs/thinking.md"
 TOGETHER_DOCS = "https://docs.together.ai/docs/serverless-models.md"
+TOGETHER_BATCH = "https://docs.together.ai/docs/inference/batch/overview.md"
+EFFORT_ORDER = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 API_ROOTS = {"openai": "https://api.openai.com/v1/models", "anthropic": "https://api.anthropic.com/v1/models",
              "google": "https://generativelanguage.googleapis.com/v1beta/models",
              "together": "https://api.together.xyz/v1/models"}
@@ -119,6 +125,9 @@ def parse_openai_document(raw: bytes, model: str) -> dict:
     effort = re.search(r"`reasoning\.effort` supports ([^.]+)\.", text, re.S)
     if effort:
         result["reasoning_efforts"] = re.findall(r"`([a-z]+)`", effort.group(1))
+        default = re.search(r"`([a-z]+)` \(default\)", effort.group(1))
+        if default:
+            result["reasoning_default"] = default.group(1)
     if "Tool calling requires the Responses API." in text:
         result["tool_api_formats"] = ["responses_v1", "openai_responses_v1"]
     return result
@@ -220,15 +229,64 @@ def _usd(cell: str) -> float | None:
     return float(amounts[0].replace(",", "")) if len(amounts) == 1 else None
 
 
-def _pricing(input_price, output_price, cached=None, conditions=()) -> dict | None:
+def _block(input_price, output_price, cached=None, conditions=(), *, writes=None, long_context=None) -> dict | None:
+    """One price block per 1M tokens: input, output, cached input (cache hit), cache writes by cache duration
+    ("5m", "1h", "30m", "12h"), and the higher long-context prices above a prompt size."""
     if input_price is None or output_price is None:
         return None                                 # unknown, never zero
-    out = {"currency": "USD", "input_per_1m": input_price, "output_per_1m": output_price}
+    out = {"input_per_1m": input_price, "output_per_1m": output_price}
     if cached is not None:
         out["cached_input_per_1m"] = cached
+    writes = {k: v for k, v in (writes or {}).items() if v is not None}
+    if writes:
+        out["cache_write_per_1m"] = writes
+    if long_context:
+        out["long_context"] = long_context
+    conditions = [c for c in conditions if c]
     if conditions:
-        out["conditions"] = [c for c in conditions if c]
+        out["conditions"] = conditions
     return out
+
+
+def _pricing(input_price, output_price, cached=None, conditions=(), *, writes=None, long_context=None,
+             tiers=None) -> dict | None:
+    """The standard price block plus processing tiers ("batch", "flex", "fast", "priority", "ultrafast"), each a
+    price block of its own. Absent means unknown, never zero."""
+    base = _block(input_price, output_price, cached, conditions, writes=writes, long_context=long_context)
+    if base is None:
+        return None
+    tiers = {name: block for name, block in (tiers or {}).items() if block}
+    return {"currency": "USD", **base, **({"tiers": tiers} if tiers else {})}
+
+
+def _scaled(block: dict, factor: float, note: str) -> dict:
+    """A block derived from a stated multiplier of another block (e.g. "Batch prices are 50% lower")."""
+    scale = lambda v: round(v * factor, 6)
+    out = {k: scale(block[k]) for k in ("input_per_1m", "output_per_1m", "cached_input_per_1m") if k in block}
+    if block.get("cache_write_per_1m"):
+        out["cache_write_per_1m"] = {k: scale(v) for k, v in block["cache_write_per_1m"].items()}
+    if block.get("long_context"):
+        long = block["long_context"]
+        out["long_context"] = {"above_input_tokens": long["above_input_tokens"],
+                               **{k: scale(v) for k, v in long.items() if k.endswith("_per_1m") and k != "cache_write_per_1m"}}
+        if long.get("cache_write_per_1m"):
+            out["long_context"]["cache_write_per_1m"] = {k: scale(v) for k, v in long["cache_write_per_1m"].items()}
+    out["conditions"] = [note]
+    return out
+
+
+def _md_tables(text: str):
+    """Every pipe table in `text` as (header cells, data rows)."""
+    for table in re.findall(r"(?:^\|[^\n]*\n?)+", text, re.M):
+        rows = [[c.strip() for c in line.strip().strip("|").split("|")] for line in table.splitlines()]
+        if len(rows) >= 2:
+            yield rows[0], [r for r in rows[2:] if len(r) == len(rows[0])]
+
+
+def _sections(text: str) -> dict:
+    """Heading title -> its text (up to the next heading of any level)."""
+    parts = re.split(r"^(#{2,4} .+)$", text, flags=re.M)
+    return {re.sub(r"^#+\s*|\s*\{%.*", "", parts[i]).strip().lower(): parts[i + 1] for i in range(1, len(parts) - 1, 2)}
 
 
 def parse_openai_pricing(raw: bytes) -> dict | None:
@@ -243,6 +301,98 @@ def parse_openai_pricing(raw: bytes) -> dict | None:
     notes = [line.strip("- ").strip() for line in match.group(1).splitlines() if line.strip().startswith("- ")]
     return _pricing(_usd(rows.get("input", "")), _usd(rows.get("output", "")),
                     _usd(rows["cached input"]) if "cached input" in rows else None, notes)
+
+
+def _openai_row_block(header: list[str], row: list[str], long_above: int | None) -> dict | None:
+    """A pricing-page row: either Input/Output/Cached input, or the short/long context form with cache writes."""
+    col = {h.lower(): row[i] for i, h in enumerate(header)}
+    price = lambda key: _usd(col.get(key, "")) if col.get(key, "-") != "-" else None
+    if "input" in col:
+        return _block(price("input"), price("output"), price("cached input"))
+    writes = lambda prefix: {m.group(1): price(k) for k in col
+                             for m in [re.fullmatch(prefix + r" ([0-9]+[mh]) write", k)] if m}
+    long = None
+    if long_above and price("long context input") is not None:
+        long = {"above_input_tokens": long_above, "input_per_1m": price("long context input"),
+                "output_per_1m": price("long context output")}
+        if price("long context cached input") is not None:
+            long["cached_input_per_1m"] = price("long context cached input")
+        if any(v is not None for v in writes("long context").values()):
+            long["cache_write_per_1m"] = {k: v for k, v in writes("long context").items() if v is not None}
+        if long["output_per_1m"] is None:
+            long = None
+    return _block(price("short context input"), price("short context output"), price("short context cached input"),
+                  writes=writes("short context"), long_context=long)
+
+
+def parse_openai_tiers(raw: bytes, model: str) -> dict:
+    """The pricing page's per-tier tables ("### Standard pricing data", "### Flex pricing data", ...) for the exact
+    model: tier name -> price block. Rows labelled "model (<272K context length)" are the same model."""
+    text = raw.decode("utf-8")
+    above = re.search(r"Short context: ≤\s*([0-9]+)K input tokens", text)
+    long_above = int(above.group(1)) * 1000 if above else None
+    promo = re.search(r"^[^\n]*Ultrafast costs[^\n]*", text, re.M)
+    tiers = {}
+    for title, body in _sections(text).items():
+        name = re.fullmatch(r"([a-z ]+) pricing data", title)
+        if not name:
+            continue
+        for header, rows in _md_tables(body):
+            if not header or header[0].lower() != "model":
+                continue
+            for row in rows:
+                if re.sub(r"\s*\(.*\)$", "", row[0]).strip() == model:
+                    block = _openai_row_block(header, row, long_above)
+                    if block:
+                        tiers.setdefault(name.group(1).replace(" ", "_"), block)
+    if "ultrafast" not in tiers and "ultrafast_list" in tiers:
+        tiers["ultrafast"] = tiers.pop("ultrafast_list")
+        if "ultrafast_promotion" in tiers and promo:
+            tiers["ultrafast"]["conditions"] = ["list price; " + promo.group(0).strip()]
+    tiers.pop("ultrafast_list", None)
+    if "ultrafast_promotion" in tiers and promo:
+        tiers["ultrafast_promotion"]["conditions"] = [promo.group(0).strip()]
+    return tiers
+
+
+def openai_stated_multipliers(notes: list[str]) -> dict:
+    """Tier multipliers the model page states in words: "Fast mode prices are 2x Standard", "Batch and Flex prices
+    are 50% lower than Standard". Tier name -> (factor, the sentence)."""
+    found = {}
+    for note in notes:
+        m = re.search(r"^(.*?) prices are ([0-9.]+)% lower than Standard", note)
+        if m:
+            for tier in re.findall(r"Batch|Flex|Fast|Ultrafast", m.group(1)):
+                found[tier.lower()] = (1 - float(m.group(2)) / 100, note)
+        m = re.search(r"^(.*?) prices are ([0-9.]+)x Standard", note)
+        if m:
+            for tier in re.findall(r"Batch|Flex|Ultrafast|Fast", m.group(1)):
+                found[tier.lower()] = (float(m.group(2)), note)
+    return found
+
+
+def openai_full_pricing(page_pricing: dict | None, tiers: dict) -> tuple[dict | None, list[str]]:
+    """The model page's standard price, enriched from the pricing page (cache writes, long context, tiers), and
+    tiers the model page states as multipliers when the pricing page has no table for them. Returns warnings."""
+    if not page_pricing:
+        return page_pricing, []
+    warnings, pricing = [], dict(page_pricing)
+    standard = tiers.pop("standard", None)
+    if standard:
+        if (standard["input_per_1m"], standard["output_per_1m"]) == (pricing["input_per_1m"], pricing["output_per_1m"]):
+            for key in ("cache_write_per_1m", "long_context"):
+                if key in standard:
+                    pricing[key] = standard[key]
+        else:
+            warnings.append("OpenAI pricing page and model page disagree on the standard price; "
+                            "kept the model page and left cache writes and long-context prices out")
+    base = {k: v for k, v in pricing.items() if k not in ("currency", "conditions", "tiers")}
+    for tier, (factor, sentence) in openai_stated_multipliers(pricing.get("conditions", [])).items():
+        if tier not in tiers:
+            tiers[tier] = _scaled(base, factor, f"derived from the model page: {sentence}")
+    if tiers:
+        pricing["tiers"] = dict(sorted(tiers.items()))
+    return pricing, warnings
 
 
 def parse_anthropic_pricing(raw: bytes, model: str) -> dict | None:
@@ -272,6 +422,118 @@ def anthropic_document_ids(raw: bytes) -> list[str]:
     raise MetadataError("Anthropic documentation lists no Claude API IDs")
 
 
+def anthropic_overview_facts(raw: bytes, model: str) -> dict:
+    """From the overview table, in the exact model's column: its display name ("Claude Opus 5.5", from the "Model
+    page" row) and its default effort."""
+    text = raw.decode("utf-8")
+    for header, rows in _md_tables(text):
+        table = [header] + rows
+        ids = next((r for r in table if re.search(r"Claude API ID", r[0], re.I)), None)
+        if ids is None:
+            continue
+        for index, cell in enumerate(ids[1:], start=1):
+            if f"`{model}`" not in cell:
+                continue
+            out = {}
+            page = next((r[index] for r in table if re.search(r"Model page", r[0], re.I)), "")
+            name = re.match(r"\[([^\]]+)\]", page)
+            if name:
+                out["name"] = name.group(1)
+            default = next((r[index] for r in table if re.search(r"Default effort", r[0], re.I)), "")
+            if re.fullmatch(r"`[a-z]+`", default):
+                out["reasoning_default"] = default.strip("`")
+            return out
+    return {}
+
+
+def _anthropic_rows(section: str, name: str):
+    """Rows of `section`'s tables whose model cell is exactly `name` (an optional parenthetical is allowed)."""
+    for header, rows in _md_tables(section):
+        if header and header[0].lower() == "model":
+            for row in rows:
+                label = re.match(r"(.*?)\s*(\(.*\))?$", row[0])
+                if label.group(1).strip() == name:
+                    yield header, row, label.group(2) or ""
+
+
+def parse_anthropic_prices(raw: bytes, name: str) -> dict | None:
+    """The pricing page, for the model's display name: base input, cache writes (5m, 1h), cache hits, output; a
+    prompt-length tier ("for prompts over N tokens") becomes long_context; the Batch and Fast mode tables become
+    tiers. Stated multipliers (data residency, caching on top of fast mode) are kept as conditions."""
+    text = raw.decode("utf-8")
+    sections = _sections(text)
+    standard, long = None, None
+    for header, row, note in _anthropic_rows(sections.get("model pricing", ""), name):
+        col = {h.lower(): _usd(row[i]) for i, h in enumerate(header)}
+        writes = {m.group(1): v for h, v in col.items() for m in [re.fullmatch(r"([0-9]+[mh]) cache writes", h)] if m}
+        block = dict(inp=col.get("base input tokens"), out=col.get("output tokens"),
+                     cached=col.get("cache hits and refreshes"), writes=writes)
+        over = re.search(r"over ([0-9,]+) tokens", note)
+        if over:
+            long = {"above_input_tokens": int(over.group(1).replace(",", "")), **block}
+        elif standard is None:
+            standard = block
+    if standard is None:
+        return None
+    long_block = None
+    if long and long["inp"] is not None and long["out"] is not None:
+        long_block = {"above_input_tokens": long["above_input_tokens"], "input_per_1m": long["inp"],
+                      "output_per_1m": long["out"]}
+        if long["cached"] is not None:
+            long_block["cached_input_per_1m"] = long["cached"]
+        if long["writes"]:
+            long_block["cache_write_per_1m"] = long["writes"]
+    tiers = {}
+    for tier, title, cols in (("batch", "batch processing", ("batch input", "batch output")),
+                              ("fast", "fast mode pricing", ("input", "output"))):
+        base, over_block = None, None
+        for header, row, note in _anthropic_rows(sections.get(title, ""), name):
+            col = {h.lower(): _usd(row[i]) for i, h in enumerate(header)}
+            over = re.search(r"over ([0-9,]+) tokens", note)
+            if over and col.get(cols[0]) is not None and col.get(cols[1]) is not None:
+                over_block = {"above_input_tokens": int(over.group(1).replace(",", "")),
+                              "input_per_1m": col[cols[0]], "output_per_1m": col[cols[1]]}
+            elif not over and base is None:
+                base = (col.get(cols[0]), col.get(cols[1]))
+        if base:
+            tiers[tier] = _block(*base, long_context=over_block)
+    conditions = []
+    residency = re.search(r"incurs a ([0-9.]+)x multiplier on all token pricing categories", text)
+    if residency:
+        conditions.append(f"US-only inference (inference_geo) costs {residency.group(1)}x on every token price")
+    if tiers.get("fast") and re.search(r"Prompt caching multipliers.*apply on top of fast mode pricing", text):
+        tiers["fast"]["conditions"] = ["prompt caching multipliers apply on top of fast mode prices"]
+    if tiers.get("batch") and re.search(r"multipliers stack with other pricing modifiers, including the Batch API", text):
+        tiers["batch"]["conditions"] = ["prompt caching multipliers apply on top of batch prices"]
+    return _pricing(standard["inp"], standard["out"], standard["cached"], conditions, writes=standard["writes"],
+                    long_context=long_block, tiers=tiers)
+
+
+def parse_anthropic_efforts(raw: bytes, name: str) -> list[str] | None:
+    """The effort page: the models that support effort, and per level the models it is "Available on" (a level
+    without such a list applies to every model that supports effort)."""
+    text = raw.decode("utf-8")
+    names = lambda cell: set(re.findall(r"Claude [A-Z][a-z]+(?: Preview| [0-9]+(?:\.[0-9]+)?)?", cell))
+    supported = None
+    for header, rows in _md_tables(text):
+        if header[:2] == ["Status", "Cloud platforms"]:
+            row = next((r for r in rows if r[0] == "Available" and "All supported platforms" in r[1]), None)
+            if row:
+                supported = names(row[2])
+                break
+    if not supported or name not in supported:
+        return None
+    levels = {}
+    for header, rows in _md_tables(text):
+        if header[:2] == ["Level", "Description"]:
+            for row in rows:
+                level = row[0].strip("`")
+                listed = re.search(r"Available on (.+?)\.(?:\s|$)", row[1])
+                levels[level] = name in names(listed.group(1)) if listed else True
+    efforts = [e for e in EFFORT_ORDER if levels.get(e)]
+    return efforts or None
+
+
 def _markdoc_rows(section: str) -> list[list[str]]:
     """Rows of the first markdoc {% table %} in `section`; each row's cells are its "* " items."""
     start = section.find("{% table %}")
@@ -298,15 +560,50 @@ def parse_google_pricing(raw: bytes, model: str) -> dict | None:
     match = re.search(r'\{% id="' + re.escape(model) + r'" %\}(.*?)(?=^## |\Z)', text, re.M | re.S)
     if not match:
         return None
-    rows = {r[0].split("(")[0].strip().lower(): r[-1] for r in _markdoc_rows(match.group(1)) if len(r) >= 3}
+    section = match.group(1)
+    tabs = re.findall(r'\{% tab title="([^"]+)" %\}(.*?)\{% /tab %\}', section, re.S)
+    blocks = {title.strip().lower(): _google_block(body) for title, body in tabs} if tabs else {}
+    standard = blocks.pop("standard", None) if tabs else _google_block(section)
+    if not standard:
+        return None
+    return {"currency": "USD", **standard, **({"tiers": {k: v for k, v in blocks.items() if v}}
+                                               if any(blocks.values()) else {})}
+
+
+def _google_block(body: str) -> dict | None:
+    rows = {r[0].split("(")[0].strip().lower(): r[-1] for r in _markdoc_rows(body) if len(r) >= 3}
     def first(cell):
         line = (cell or "").splitlines()[0] if cell else ""
         amounts = _USD.findall(line)
         return float(amounts[0].replace(",", "")) if amounts else None
     tiers = lambda cell: [line.strip() for line in (cell or "").splitlines()] if cell and "\n" in cell else []
     inp, out, cache = rows.get("input price"), rows.get("output price"), rows.get("context caching price")
-    return _pricing(first(inp), first(out), first(cache) if cache else None,
-                    [f"input: {t}" for t in tiers(inp)] + [f"output: {t}" for t in tiers(out)])
+    terms = []
+    if re.search(r"invite-only", body.split("{% table %}")[0]):
+        terms.append("invite-only private preview")
+    if re.match(r"\[Yes\]", rows.get("used to improve our products", "")):
+        terms.append("prompts and responses are used to improve Google's products")
+    return _block(first(inp), first(out), first(cache) if cache else None,
+                  terms + [f"input: {t}" for t in tiers(inp)] + [f"output: {t}" for t in tiers(out)]
+                  + [f"context caching: {t}" for t in tiers(cache)])
+
+
+def parse_google_thinking(raw: bytes, model: str) -> dict:
+    """The thinking page's "Model | Default Thinking | Levels Supported" table, exact model row."""
+    for header, rows in _md_tables(raw.decode("utf-8")):
+        if [h.lower() for h in header[:3]] != ["model", "default thinking", "levels supported"]:
+            continue
+        for row in rows:
+            if row[0].strip("`") == model:
+                levels = [lv.strip() for lv in row[2].split(",") if lv.strip()]
+                if not all(re.fullmatch(r"[a-z]+", lv) for lv in levels):
+                    return {}
+                out = {"reasoning_efforts": levels}
+                default = re.fullmatch(r"On \(([a-z]+)\)", row[1].strip())
+                if default and default.group(1) in levels:
+                    out["reasoning_default"] = default.group(1)
+                return out
+    return {}
 
 
 def google_document_ids(raw: bytes) -> list[str]:
@@ -350,12 +647,49 @@ def parse_together_document(raw: bytes, model: str | None = None):
     return found[0]
 
 
+def together_batch_tier(raw: bytes, model: str, standard: dict) -> dict | None:
+    """The batch page lists the few discounted models ("run at N% off"); "Models not listed run at standard rates".
+    Returns the model's batch block, or None when the page states neither."""
+    text = raw.decode("utf-8")
+    section = _sections(text).get("discounted models", "")
+    off = re.search(r"([0-9]+)% off", section)
+    listed = set(re.findall(r"`([^`]+)`", section))
+    base = {k: v for k, v in standard.items() if k not in ("currency", "tiers", "conditions")}
+    if off and model in listed:
+        return _scaled(base, 1 - int(off.group(1)) / 100, f"Together batch discount: {off.group(1)}% off")
+    if "Models not listed run at standard rates" in section:
+        return {**base, "conditions": ["Together bills batch jobs for this model at standard rates"]}
+    return None
+
+
+def _valid_block(block, *, long=False) -> bool:
+    price = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0
+    allowed = {"input_per_1m", "output_per_1m", "cached_input_per_1m", "cache_write_per_1m",
+               "above_input_tokens" if long else "long_context", "conditions"}
+    if not isinstance(block, dict) or set(block) - allowed:
+        return False
+    if not price(block.get("input_per_1m")) or not price(block.get("output_per_1m")):
+        return False
+    if "cached_input_per_1m" in block and not price(block["cached_input_per_1m"]):
+        return False
+    writes = block.get("cache_write_per_1m", {})
+    if not isinstance(writes, dict) or any(not re.fullmatch(r"[0-9]+[mh]", k) or not price(v) for k, v in writes.items()):
+        return False
+    conditions = block.get("conditions", [])
+    if not isinstance(conditions, list) or any(not isinstance(c, str) for c in conditions):
+        return False
+    if long:
+        above = block.get("above_input_tokens")
+        return type(above) is int and above > 0
+    return "long_context" not in block or _valid_block(block["long_context"], long=True)
+
+
 def validate(record: dict, provider: str, model: str) -> dict:
     if not isinstance(record, dict):
         raise MetadataError("Model metadata must be an object")
     if record.get("provider") != provider or record.get("model") != model:
         raise MetadataError("Cached model metadata identity mismatch")
-    allowed = {"provider", "model", "resolved_model", "context_window_tokens", "max_input_tokens", "max_output_tokens", "reasoning_efforts", "tool_api_formats", "capabilities", "pricing", "fetched_at", "sources", "field_sources", "metadata_status", "access_status", "inference_status", "warnings"}
+    allowed = {"provider", "model", "resolved_model", "context_window_tokens", "max_input_tokens", "max_output_tokens", "reasoning_efforts", "reasoning_default", "tool_api_formats", "capabilities", "pricing", "fetched_at", "sources", "field_sources", "metadata_status", "access_status", "inference_status", "warnings"}
     if set(record) - allowed:
         raise MetadataError("Unknown model metadata fields")
     for field in ("context_window_tokens", "max_output_tokens", "max_input_tokens"):
@@ -364,13 +698,17 @@ def validate(record: dict, provider: str, model: str) -> dict:
     for field in ("reasoning_efforts", "tool_api_formats", "warnings"):
         if field in record and (not isinstance(record[field], list) or any(not isinstance(v, str) for v in record[field])):
             raise MetadataError("Invalid model metadata list")
+    default = record.get("reasoning_default")
+    if default is not None and (not isinstance(default, str)
+                                or (record.get("reasoning_efforts") and default not in record["reasoning_efforts"])):
+        raise MetadataError("Invalid reasoning default")
     pricing = record.get("pricing")
     if pricing is not None:
+        tiers = pricing.get("tiers", {}) if isinstance(pricing, dict) else None
         if (not isinstance(pricing, dict) or pricing.get("currency") != "USD"
-                or set(pricing) - {"currency", "input_per_1m", "output_per_1m", "cached_input_per_1m", "conditions"}
-                or any(not isinstance(pricing.get(k), (int, float)) or isinstance(pricing.get(k), bool) or pricing[k] < 0
-                       for k in ("input_per_1m", "output_per_1m"))
-                or not isinstance(pricing.get("conditions", []), list)):
+                or not _valid_block({k: v for k, v in pricing.items() if k not in ("currency", "tiers")})
+                or not isinstance(tiers, dict)
+                or any(not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", k) or not _valid_block(v) for k, v in tiers.items())):
             raise MetadataError("Invalid model pricing")
     window = token_count(record.get("context_window_tokens"))
     output = token_count(record.get("max_output_tokens"))
@@ -423,10 +761,30 @@ def refresh(provider: str, model: str, *, api_key=None, fetcher=fetch) -> dict:
                 raise MetadataError("Invalid official model API metadata") from exc
             take(details, url, raw, "provider_api")
             record["access_status"] = "verified"
+    def optional(url, what):
+        """An enrichment page: its failure leaves those facts unknown with a warning, never fails registration."""
+        try:
+            return fetcher(url, None)
+        except MetadataError as exc:
+            record["warnings"].append(f"{exc}; {what} unknown")
+            return None
+
+    def enrich(url, raw, field):
+        record["sources"].append(source(url, raw, "official_docs"))
+        record["field_sources"].setdefault(field, []).append(url)
+
     if provider == "openai":
         url = OPENAI_DOCS + model + ".md"
         raw = fetcher(url, None)
-        take({**parse_openai_document(raw, model), "pricing": parse_openai_pricing(raw)}, url, raw, "official_docs")
+        details = parse_openai_document(raw, model)
+        pricing = parse_openai_pricing(raw)
+        tiers_raw = optional(OPENAI_PRICING, "cache-write, long-context and tier prices") if pricing else None
+        if tiers_raw is not None:
+            pricing, notes = openai_full_pricing(pricing, parse_openai_tiers(tiers_raw, model))
+            record["warnings"].extend(notes)
+        take({**details, "pricing": pricing}, url, raw, "official_docs")
+        if tiers_raw is not None:
+            enrich(OPENAI_PRICING, tiers_raw, "pricing")
     elif provider == "anthropic":
         complete = all(record.get(k) for k in ("context_window_tokens", "max_output_tokens"))
         try:
@@ -436,18 +794,56 @@ def refresh(provider: str, model: str, *, api_key=None, fetcher=fetch) -> dict:
                 raise
             record["warnings"].append(f"{exc}; the price stays unknown")   # limits came from the API
         else:
-            details = {"pricing": parse_anthropic_pricing(raw, model)}
+            overview_price = parse_anthropic_pricing(raw, model)
+            facts = anthropic_overview_facts(raw, model)
+            details = {"pricing": overview_price}
             if not complete:
                 details.update(parse_anthropic_document(raw, model))
+            if facts.get("reasoning_default") and not record.get("reasoning_default"):
+                details["reasoning_default"] = facts["reasoning_default"]
+            name = facts.get("name")
+            prices_raw = optional(ANTHROPIC_PRICING, "cache, batch and fast-mode prices") if name else None
+            full = parse_anthropic_prices(prices_raw, name) if prices_raw is not None else None
+            if full and overview_price and (full["input_per_1m"], full["output_per_1m"]) != (
+                    overview_price["input_per_1m"], overview_price["output_per_1m"]):
+                record["warnings"].append("Anthropic pricing page and models overview disagree on the price; "
+                                          "the price is left unknown")
+                details["pricing"], full = None, None
+            elif full:
+                details["pricing"] = full
+            effort_raw = None
+            if name and not record.get("reasoning_efforts"):
+                effort_raw = optional(ANTHROPIC_EFFORT, "reasoning efforts")
+                efforts = parse_anthropic_efforts(effort_raw, name) if effort_raw is not None else None
+                if efforts:
+                    details["reasoning_efforts"] = efforts
             take(details, ANTHROPIC_DOCS, raw, "official_docs")
+            if full:
+                enrich(ANTHROPIC_PRICING, prices_raw, "pricing")
+            if details.get("reasoning_efforts"):
+                enrich(ANTHROPIC_EFFORT, effort_raw, "reasoning_efforts")
+            if record.get("reasoning_default") and record.get("reasoning_efforts") \
+                    and record["reasoning_default"] not in record["reasoning_efforts"]:
+                record.pop("reasoning_default")
     elif provider == "google":
         if not record.get("context_window_tokens"):
             raise MetadataError("Google publishes model limits through its API only; a GEMINI_API_KEY is required")
         raw = fetcher(GOOGLE_PRICING, None)
         take({"pricing": parse_google_pricing(raw, model)}, GOOGLE_PRICING, raw, "official_docs")
+        thinking_raw = optional(GOOGLE_THINKING, "thinking levels")
+        thinking = parse_google_thinking(thinking_raw, model) if thinking_raw is not None else {}
+        if thinking:
+            take(thinking, GOOGLE_THINKING, thinking_raw, "official_docs")
     else:
         raw = fetcher(TOGETHER_DOCS, None)
-        take(parse_together_document(raw, model), TOGETHER_DOCS, raw, "official_docs")
+        details = parse_together_document(raw, model)
+        batch_raw = optional(TOGETHER_BATCH, "batch prices") if details.get("pricing") else None
+        batch = together_batch_tier(batch_raw, model, details["pricing"]) if batch_raw is not None else None
+        if batch:
+            details["pricing"] = {**details["pricing"], "tiers": {"batch": batch}}
+        take(details, TOGETHER_DOCS, raw, "official_docs")
+        if batch:
+            enrich(TOGETHER_BATCH, batch_raw, "pricing")
         record["warnings"].append("Together publishes one shared context length: input and output share it, so "
                                   "max_output_tokens is that window, not a separate output cap")
     if record.get("pricing") is None:

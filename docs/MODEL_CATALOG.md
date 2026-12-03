@@ -19,19 +19,34 @@ thinker catalog export --output ./models.json
 
 ## Providers, sources and credentials
 
-| Provider | Discovery | Limits | Price | Credential |
-|---|---|---|---|---|
-| openai | `GET /v1/models` | model page (`developers.openai.com/api/docs/models/<id>.md`) | the page's Standard text-token table; stated surcharges kept as conditions | `OPENAI_API_KEY` (discovery needs it) |
-| anthropic | `GET /v1/models`, else the official overview's "Claude API ID" row | API `max_input_tokens`/`max_tokens`, else the overview table | the overview's Pricing row in the model's exact column ("From $…" is not a price) | `ANTHROPIC_API_KEY` (optional) |
-| google | `GET /v1beta/models` (generateContent models), else the pricing page's model sections | API `inputTokenLimit`/`outputTokenLimit` (required: Google publishes limits through its API only) | `aistudio.google.com/docs/pricing.md.txt`, Standard tab, paid tier; the first amount is the price, prompt-size or date tiers are kept as conditions | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
-| together | `GET /v1/models` (chat), else the serverless-models table | the table's context length: one shared input+output window (recorded as both, with a warning) | the table's input / cached input / output prices | `TOGETHER_API_KEY` (optional) |
-
+| Provider | Discovery | Limits | Price | Reasoning | Credential |
+|---|---|---|---|---|---|
+| openai | `GET /v1/models` | model page (`developers.openai.com/api/docs/models/<id>.md`) | the model page's Standard text-token table (stated surcharges kept as conditions); the pricing page (`/api/docs/pricing.md`) adds cache writes (30m, 12h), long-context prices (>272K) and the Batch, Flex, Fast and Ultrafast tables; a tier the model page states only in words ("Batch and Flex prices are 50% lower than Standard") is derived and labelled as derived | the model page's `reasoning.effort` sentence and its `(default)` | `OPENAI_API_KEY` (discovery needs it) |
+| anthropic | `GET /v1/models`, else the official overview's "Claude API ID" row | API `max_input_tokens`/`max_tokens`, else the overview table | the overview's Pricing row in the model's exact column ("From $…" is not a price); the pricing page adds cache writes (5m, 1h), cache hits, prompt-length prices, Batch and Fast mode; it must agree with the overview or the price stays unknown | the API's effort capabilities, else the effort page (levels "Available on" the model's display name); default effort from the overview | `ANTHROPIC_API_KEY` (optional) |
+| google | `GET /v1beta/models` (generateContent models), else the pricing page's model sections | API `inputTokenLimit`/`outputTokenLimit` (required: Google publishes limits through its API only) | `aistudio.google.com/docs/pricing.md.txt`, paid tier: the Standard tab is the price and every other tab (Batch, Flex, Priority, Contributor) a tier; the first amount is the price, prompt-size or date tiers and the tier's terms are kept as conditions | the thinking page's "Levels Supported" and "Default Thinking" | `GEMINI_API_KEY` or `GOOGLE_API_KEY` |
+| together | `GET /v1/models` (chat), else the serverless-models table | the table's context length: one shared input+output window (recorded as both, with a warning) | the table's input / cached input / output prices; Batch from the batch page (its discounted models, otherwise standard rates) | not published | `TOGETHER_API_KEY` (optional) |
 Together model ids keep their organization (`together/zai-org/GLM-5.3`). A documentation fallback is reported in
 the discovery result (`source`, `warning`).
 
-**Prices.** `pricing` is `{currency: "USD", input_per_1m, output_per_1m, cached_input_per_1m?, conditions?}`,
-read only from the provider's official page for the exact model. A price that cannot be read exactly is
-**absent** (unknown, with a warning), never zero.
+**Prices.** `pricing` is the standard price block plus `currency: "USD"` and optional `tiers`:
+
+```json
+{"currency": "USD", "input_per_1m": 2, "output_per_1m": 10, "cached_input_per_1m": 0.1,
+ "cache_write_per_1m": {"30m": 2.5, "12h": 5},
+ "long_context": {"above_input_tokens": 272000, "input_per_1m": 4, "output_per_1m": 15},
+ "conditions": ["..."],
+ "tiers": {"batch": {"input_per_1m": 1, "output_per_1m": 5}, "fast": {"input_per_1m": 4, "output_per_1m": 20}}}
+```
+
+Every block (standard or tier) has input and output per 1M tokens and optionally a cached-input (cache hit) price,
+cache-write prices by cache duration, a `long_context` block for prompts above a size, and the provider's stated
+conditions verbatim. Tier names are the provider's own (`batch`, `flex`, `fast`, `priority`, `ultrafast`,
+`contributor`, ...). Everything is read only from the provider's official pages for the exact model. A price that
+cannot be read exactly is **absent** (unknown, with a warning), never zero; a missing enrichment page leaves only
+those facts unknown.
+
+**Reasoning.** `reasoning_efforts` lists the levels the provider documents for the model, in increasing order, and
+`reasoning_default` the level used when none is given. Absent means the provider does not publish them.
 
 **Routes.** `thinker model route` renders a registry route from a registered record: limits and price from the
 catalog, the provider's adapter and payload style, reasoning effort only if the model lists it. It refuses a
@@ -90,7 +105,9 @@ Provider metadata fetches are bounded and make GET requests only.
 
 ## Python and Go contract
 
-The snapshot shape is `{"schema_version":"thinker.model-catalog.v1","models":{...}}`.
+The snapshot shape is `{"schema_version":"thinker.model-catalog.v2","models":{...}}`. v2 added tiered prices,
+cache writes, long-context prices and `reasoning_default`; readers accept v1 snapshots (a v1 snapshot is a valid v2
+one) and writers publish v2. A reader that only knows v1 refuses a v2 snapshot.
 Keys are exact `provider/model` identities. Model aliases keep both the requested
 identity and provider-resolved model ID when available; an alias refresh can create
 a new revision. Pin exact model IDs when stable provider execution is required.

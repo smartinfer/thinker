@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-const ModelCatalogVersion = "thinker.model-catalog.v1"
+const ModelCatalogVersion = "thinker.model-catalog.v2"
+
+// v2 adds tiered prices, cache writes, long-context prices and reasoning_default. A v1 snapshot is a valid v2 one.
+const modelCatalogVersionV1 = "thinker.model-catalog.v1"
 
 type ModelMetadataSource struct {
 	URL    string `json:"url"`
@@ -31,6 +34,7 @@ type ModelMetadata struct {
 	MaxInputTokens      int                   `json:"max_input_tokens,omitempty"`
 	MaxOutputTokens     int                   `json:"max_output_tokens"`
 	ReasoningEfforts    []string              `json:"reasoning_efforts,omitempty"`
+	ReasoningDefault    string                `json:"reasoning_default,omitempty"`
 	ToolAPIFormats      []string              `json:"tool_api_formats,omitempty"`
 	Capabilities        json.RawMessage       `json:"capabilities,omitempty"`
 	Pricing             *ModelPricing         `json:"pricing,omitempty"`
@@ -43,14 +47,70 @@ type ModelMetadata struct {
 	Warnings            []string              `json:"warnings,omitempty"`
 }
 
-// ModelPricing is the provider's published standard price per 1M tokens. Absent means unknown, never zero.
-// Conditions are the provider's stated tiers or surcharges, verbatim.
+// PriceBlock is one set of published prices per 1M tokens. CacheWritePer1M is keyed by cache duration ("5m",
+// "1h", "30m", "12h"). LongContext holds the higher prices for prompts above AboveInputTokens.
+type PriceBlock struct {
+	InputPer1M       float64            `json:"input_per_1m"`
+	OutputPer1M      float64            `json:"output_per_1m"`
+	CachedInputPer1M *float64           `json:"cached_input_per_1m,omitempty"`
+	CacheWritePer1M  map[string]float64 `json:"cache_write_per_1m,omitempty"`
+	LongContext      *LongContextPrice  `json:"long_context,omitempty"`
+	Conditions       []string           `json:"conditions,omitempty"`
+}
+
+type LongContextPrice struct {
+	AboveInputTokens int                `json:"above_input_tokens"`
+	InputPer1M       float64            `json:"input_per_1m"`
+	OutputPer1M      float64            `json:"output_per_1m"`
+	CachedInputPer1M *float64           `json:"cached_input_per_1m,omitempty"`
+	CacheWritePer1M  map[string]float64 `json:"cache_write_per_1m,omitempty"`
+	Conditions       []string           `json:"conditions,omitempty"`
+}
+
+// ModelPricing is the provider's published standard price per 1M tokens, plus processing tiers ("batch", "flex",
+// "fast", "priority", "ultrafast"), each a PriceBlock. Absent means unknown, never zero. Conditions are the
+// provider's stated tiers or surcharges, verbatim.
 type ModelPricing struct {
-	Currency         string   `json:"currency"`
-	InputPer1M       float64  `json:"input_per_1m"`
-	OutputPer1M      float64  `json:"output_per_1m"`
-	CachedInputPer1M *float64 `json:"cached_input_per_1m,omitempty"`
-	Conditions       []string `json:"conditions,omitempty"`
+	Currency string `json:"currency"`
+	PriceBlock
+	Tiers map[string]PriceBlock `json:"tiers,omitempty"`
+}
+
+var tierName = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+var cacheDuration = regexp.MustCompile(`^[0-9]+[mh]$`)
+
+func validPrices(input, output float64, cached *float64, writes map[string]float64) bool {
+	if input < 0 || output < 0 || (cached != nil && *cached < 0) {
+		return false
+	}
+	for k, v := range writes {
+		if !cacheDuration.MatchString(k) || v < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func (b PriceBlock) valid() bool {
+	if !validPrices(b.InputPer1M, b.OutputPer1M, b.CachedInputPer1M, b.CacheWritePer1M) {
+		return false
+	}
+	if l := b.LongContext; l != nil && (l.AboveInputTokens <= 0 || !validPrices(l.InputPer1M, l.OutputPer1M, l.CachedInputPer1M, l.CacheWritePer1M)) {
+		return false
+	}
+	return true
+}
+
+func (p ModelPricing) valid() bool {
+	if p.Currency != "USD" || !p.PriceBlock.valid() {
+		return false
+	}
+	for name, tier := range p.Tiers {
+		if !tierName.MatchString(name) || !tier.valid() {
+			return false
+		}
+	}
+	return true
 }
 
 type ModelCatalog struct {
@@ -71,8 +131,17 @@ func (m ModelMetadata) Validate() error {
 	if m.ContextWindowTokens <= 512 || m.ContextWindowTokens > 100000000 || m.MaxOutputTokens <= 0 || m.MaxOutputTokens > m.ContextWindowTokens || m.MaxInputTokens < 0 || m.MaxInputTokens > m.ContextWindowTokens || (m.MaxInputTokens > 0 && m.MaxInputTokens <= 512) {
 		return fmt.Errorf("invalid model metadata token limits")
 	}
-	if p := m.Pricing; p != nil && (p.Currency != "USD" || p.InputPer1M < 0 || p.OutputPer1M < 0 || (p.CachedInputPer1M != nil && *p.CachedInputPer1M < 0)) {
+	if p := m.Pricing; p != nil && !p.valid() {
 		return fmt.Errorf("invalid model pricing")
+	}
+	if m.ReasoningDefault != "" && len(m.ReasoningEfforts) > 0 {
+		found := false
+		for _, e := range m.ReasoningEfforts {
+			found = found || e == m.ReasoningDefault
+		}
+		if !found {
+			return fmt.Errorf("invalid reasoning default")
+		}
 	}
 	if _, err := time.Parse(time.RFC3339, m.FetchedAt); err != nil || len(m.Sources) == 0 {
 		return fmt.Errorf("model metadata requires timestamp and sources")
@@ -137,7 +206,7 @@ func ParseModelCatalog(raw []byte) (*ModelCatalog, error) {
 		return nil, fmt.Errorf("invalid model catalog: %w", err)
 	}
 	var extra any
-	if dec.Decode(&extra) != io.EOF || catalog.SchemaVersion != ModelCatalogVersion || catalog.Models == nil {
+	if dec.Decode(&extra) != io.EOF || (catalog.SchemaVersion != ModelCatalogVersion && catalog.SchemaVersion != modelCatalogVersionV1) || catalog.Models == nil {
 		return nil, fmt.Errorf("invalid model catalog schema")
 	}
 	for key, metadata := range catalog.Models {
