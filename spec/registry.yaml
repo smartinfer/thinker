@@ -199,18 +199,6 @@ calls:
     payload_style: "chat_completions_v1"
     max_output_tokens: 32768
 
-  - call_id: "together:deepseek-v4-flash.chat"
-    provider: "together"
-    model_id: "deepseek-ai/DeepSeek-V4-Flash-0731"
-    kind: "chat"
-    modality: "text"
-    caps: ["model_turn_v1","json_mode","tools","multiple_tool_calls","tool_result_continuation"]
-    limits: { max_input_tokens: 131072, max_output_tokens: 4096 }
-    price: { input_per_1k: 0.00014, output_per_1k: 0.00028 }
-    adapter: "openai_compatible"
-    endpoint: "https://api.together.xyz/v1"
-    payload_style: "chat_completions_v1"
-
   - call_id: "openai:gpt-image-1-5.image_generation"
     provider: "openai"
     model_id: "gpt-image-1.5"
