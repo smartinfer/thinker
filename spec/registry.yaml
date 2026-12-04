@@ -418,6 +418,33 @@ calls:
     token_limit_field: "max_completion_tokens"
     reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
 
+  # GPT-6.1 Sol and Terra take tools only on the Responses API (model catalog tool_api_formats, from
+  # https://developers.openai.com/api/docs/models/gpt-6.1-sol.md): agent harnesses use these routes. Same model, limits
+  # and price as the chat routes above.
+  - call_id: "openai:gpt-6-1-sol.responses"
+    provider: "openai"
+    model_id: "gpt-6.1-sol"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    adapter: "openai"
+    payload_style: "responses_v1"
+    reasoning: { efforts: [low, medium, high, xhigh, max], api: openai_effort }
+
+  - call_id: "openai:gpt-6-1-terra.responses"
+    provider: "openai"
+    model_id: "gpt-6.1-terra"
+    kind: "chat"
+    modality: "text"
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
+    price: { input_per_1k: 0.001, output_per_1k: 0.005 }
+    adapter: "openai"
+    payload_style: "responses_v1"
+    reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
+
   # openai/gpt-6.2-sol: catalog-verified limits and price (fetched 2026-12-03)
   #   price condition: The cache write price is for 30 minutes of retention. A 12-hour cache write costs $5 per million tokens for short-context requests at Standard pricing.
   #   price condition: For requests with more than 272K input tokens, input and cache rates double and output costs 1.5 times the short-context rate for the full request.
