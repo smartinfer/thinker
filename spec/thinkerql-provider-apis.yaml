@@ -23,7 +23,8 @@ protocols:
     live_verified:
       date: 2026-10-11
       evidence: "Dolphin EC01 gpt-5.1 a-series (max_completion_tokens, reasoning_effort none via provider_options); gemini-2.5-flash compat 2026-10-10."
-      not_covered: "portable routing.reasoning {effort} mapping (new 2026-10-11) not yet called live."
+      not_covered: "Responses reasoning.effort from a route reasoning block not called live."
+      reasoning_block_live: "2026-12-03 Thinker 0.4.1 (7b4968e): openai:gpt-6-1-sol.chat, route reasoning block api openai_effort, portable effort low -> request body reasoning_effort low (read from the sent HTTP body); completed, 13 in / 4 out tokens, reasoning_tokens 0, USD 0.000066."
   responses:
     payload_style: responses_v1
     providers: [openai]
@@ -47,12 +48,13 @@ protocols:
         checked_at: 2026-10-11
     facts:
       - "thinking: {type: adaptive} | {type: enabled, budget_tokens >= 1024 and < max_tokens} | {type: disabled}; behavior when omitted depends on the model."
-      - "output_config.effort: low, medium, high, xhigh, max (not mapped by the portable form)."
+      - "output_config.effort: low, medium, high, xhigh, max. Mapped from a portable effort only on routes whose reasoning block declares api anthropic_effort (with thinking {type: adaptive}); accepted live 2026-12-03 (claude-opus-5-5, effort low)."
       - "cache_control {type: ephemeral, ttl 5m|1h} per block or top-level (not mapped by this wire)."
       - "anthropic-version header: value not stated on the reference page; Thinker sends 2023-06-01."
     live_verified:
-      date: null
-      evidence: "No live call through the ThinkerQL wire recorded. Model-turn V1 (Python) real smoke with claude-haiku-4-5 is undated."
+      date: 2026-12-03
+      evidence: "Thinker 0.4.1 (7b4968e) model_call, anthropic:claude-opus-5-5.chat, route reasoning block api anthropic_effort, portable effort low -> request body thinking {type: adaptive} + output_config.effort low (read from the sent HTTP body); completed, 20 in / 4 out tokens, USD 0.00016."
+      not_covered: "anthropic_budget (thinking enabled + budget_tokens) not called live."
   gemini:
     payload_style: generateContent_v1beta
     providers: [gemini]
@@ -64,7 +66,7 @@ protocols:
     facts:
       - "Endpoint v1beta models/{model}:generateContent."
       - "Part.thoughtSignature must be resent unchanged in stateless replay; FinishReason MISSING_THOUGHT_SIGNATURE when absent."
-      - "Gemini 3.x use thinking_level (per-model levels); thinking cannot be disabled on 2.5 Pro or 3.x."
+      - "Gemini 3.x use thinking_level (per-model levels); thinking cannot be disabled on 2.5 Pro or 3.x. Mapped as thinkingConfig.thinkingLevel on routes whose reasoning block declares api gemini_level; accepted live 2026-12-04 (gemini-3.8-flash, level low)."
       - "Portable effort none renders thinkingConfig.thinkingBudget 0 (documented historically for 2.5 Flash; not found on the 2026-10-11 pages)."
       - "Tools are sent as FunctionDeclaration.parametersJsonSchema (full JSON Schema, caller's schema unchanged). The `parameters` field accepts only an OpenAPI subset and rejects additionalProperties (HTTP 400). Both behaviours observed 2026-10-11: a fake-key request is schema-validated before the key, so parametersJsonSchema passed and failed only on API_KEY_INVALID."
       - "thinkingConfig.thinkingBudget 0 disables thinking on gemini-2.5-flash (live 2026-10-11: no thoughtsTokenCount reported)."
@@ -72,4 +74,5 @@ protocols:
     live_verified:
       date: 2026-10-11
       evidence: "Dolphin EC01 c01 (gemini-2.5-flash, native generateContent, 3 turns): tools as parametersJsonSchema accepted; replayed functionCall/functionResponse with host-assigned ids accepted; thinkingBudget 0 -> usageMetadata had no thoughtsTokenCount (thinking off)."
-      not_covered: "thoughtSignature replay (Gemini 3.x) not exercised."
+      reasoning_block_live: "2026-12-04 Thinker 0.4.1: gemini:gemini-3-8-flash.chat, route reasoning block api gemini_level, portable effort low -> request body generationConfig.thinkingConfig {thinkingLevel: low} (read from the sent HTTP body); completed HTTP 200, 8 in / 1 out tokens. (The 2026-12-03 and first 2026-12-04 checks were refused for billing, prepayment credits depleted, not for the request.)"
+      not_covered: "thoughtSignature replay (Gemini 3.x) not exercised live (offline: Dolphin through the gateway replays it every later turn)."
