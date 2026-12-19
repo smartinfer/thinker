@@ -17,6 +17,8 @@ from .errors import ModelTurnError, ModelTurnErrorCode, ModelTurnProviderExcepti
 CredentialResolver = Callable[[str], str | None]
 
 PROVIDER_ENV_VARS: dict[str, tuple[str, ...]] = {
+    "keenable": ("KEENABLE_API_KEY",),
+    "exa": ("EXA_API_KEY",),
     "openai": ("OPENAI_API_KEY",),
     "anthropic": ("ANTHROPIC_API_KEY",),
     "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),

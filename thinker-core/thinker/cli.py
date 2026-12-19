@@ -7,8 +7,10 @@ Author: Anjan Goswami
 """
 
 import argparse
+import asyncio
 import glob
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -37,6 +39,18 @@ def main():
 
     from thinker.registry.model_catalog_cli import add_commands, handle
     add_commands(sub)
+
+    web = sub.add_parser("web", help="Discover and read web sources")
+    actions = web.add_subparsers(dest="web_action", required=True)
+    search = actions.add_parser("search", help="Write candidate links and snippets as JSON")
+    search.add_argument("query")
+    search.add_argument("--provider", choices=("keenable", "exa"), required=True)
+    search.add_argument("--limit", type=int, default=8)
+    read = actions.add_parser("read", help="Review candidates from stdin and fetch relevant pages")
+    read.add_argument("request", help="Original information request")
+    read.add_argument("--registry", required=True)
+    read.add_argument("--call", required=True, help="Exact chat call ID for relevance analysis")
+    read.add_argument("--max-pages", type=int, default=3)
 
     # Registry commands
     c1 = sub.add_parser("registry-validate")
@@ -120,6 +134,24 @@ def main():
     args = p.parse_args()
     if args.cmd in ("model", "catalog"):
         return handle(args)
+    if args.cmd == "web":
+        from thinker.web import SearchResults, WebSearchError, web_read, web_search
+
+        try:
+            if args.web_action == "search":
+                hits = asyncio.run(web_search(args.query, provider=args.provider, limit=args.limit))
+                print(hits.model_dump_json())
+            else:
+                catalog, _ = load_catalog(args.registry)
+                route = next((r for r in catalog.calls if r.call_id == args.call), None)
+                if route is None:
+                    raise ValueError(f"Unknown relevance model route {args.call}")
+                hits = SearchResults.model_validate_json(sys.stdin.read())
+                pages = asyncio.run(web_read(args.request, hits, route=route, max_pages=args.max_pages))
+                print(json.dumps([page.model_dump() for page in pages]))
+        except (WebSearchError, ValueError, OSError) as exc:
+            p.exit(1, f"{exc}\n")
+        return
     store = RegistryStore()
 
     if args.cmd == 'qualify':
