@@ -25,6 +25,117 @@ type Route struct {
 	// "max_completion_tokens" is verified for OpenAI Chat Completions models
 	// (e.g. gpt-5.1) that reject the legacy "max_tokens". Never both.
 	TokenLimitField string `json:"token_limit_field,omitempty"`
+	// ReasoningEffort is the legacy route-level default effort.
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+	// Reasoning is the model's reasoning control (see ReasoningSpec).
+	Reasoning *ReasoningSpec `json:"reasoning,omitempty"`
+}
+
+// ReasoningSpec is a route's reasoning control: the effort levels its model
+// accepts (empty = no reasoning control), the default sent when a call names
+// none (empty = send nothing), and the provider API that carries it. A call may
+// always send a native provider object instead. Same fields and checks as the
+// Python registry.schema.Reasoning.
+type ReasoningSpec struct {
+	Efforts []string       `json:"efforts"`
+	Default string         `json:"default,omitempty"`
+	API     string         `json:"api,omitempty"`
+	Budgets map[string]int `json:"budgets,omitempty"`
+}
+
+// reasoningAPIs maps each reasoning api to the wire protocols it applies to.
+var reasoningAPIs = map[string][]string{
+	"openai_effort":    {"chat", "responses"},
+	"chat_template":    {"chat"},
+	"anthropic_effort": {"anthropic"},
+	"anthropic_budget": {"anthropic"},
+	"gemini_level":     {"gemini"},
+	"gemini_budget":    {"gemini"},
+}
+
+// nativeReasoningKeys are provider_options keys that already say how the model
+// reasons; a route default never overrides them.
+var nativeReasoningKeys = []string{"reasoning_effort", "reasoning", "thinking", "output_config", "generationConfig", "chat_template_kwargs"}
+
+func reasoningSpecProblem(s *ReasoningSpec) string {
+	seen := map[string]bool{}
+	for _, e := range s.Efforts {
+		if !portableEfforts[e] {
+			return "unknown reasoning efforts"
+		}
+		if seen[e] {
+			return "duplicate reasoning efforts"
+		}
+		seen[e] = true
+	}
+	if s.Default != "" && !seen[s.Default] {
+		return "reasoning default is not one of the route's efforts"
+	}
+	_, known := reasoningAPIs[s.API]
+	if len(s.Efforts) > 0 && !known {
+		return "reasoning api is required"
+	}
+	if s.API != "" && !known {
+		return "unknown reasoning api"
+	}
+	if s.API == "anthropic_budget" || s.API == "gemini_budget" {
+		for _, e := range s.Efforts {
+			if e != "none" && s.Budgets[e] <= 0 {
+				return "reasoning api needs a positive token budget for every effort"
+			}
+		}
+	}
+	return ""
+}
+
+// resolveReasoning returns the call's reasoning, its portable effort, and the
+// route's reasoning spec: routing.reasoning wins (an empty object sends
+// nothing); otherwise the route's declared default (reasoning.default, else the
+// legacy reasoning_effort) unless provider_options already carry a native
+// reasoning setting. With a spec a portable effort must be one of its efforts.
+func resolveReasoning(routing Packet, r Route, p string, options Packet) (any, string, bool, *ReasoningSpec, error) {
+	spec := r.Reasoning
+	if spec != nil {
+		if problem := reasoningSpecProblem(spec); problem != "" {
+			return nil, "", false, nil, errors.New("route reasoning: " + problem)
+		}
+		if spec.API != "" {
+			applies := false
+			for _, q := range reasoningAPIs[spec.API] {
+				applies = applies || q == p
+			}
+			if !applies {
+				return nil, "", false, nil, errors.New("route reasoning api does not apply to this protocol")
+			}
+		}
+	}
+	var reasoning any
+	if raw, ok := routing["reasoning"]; ok {
+		reasoning = raw
+	} else {
+		def := r.ReasoningEffort
+		if spec != nil && spec.Default != "" {
+			def = spec.Default
+		}
+		native := false
+		for _, k := range nativeReasoningKeys {
+			native = native || has(options, k)
+		}
+		if def != "" && !native {
+			reasoning = Packet{"effort": def}
+		}
+	}
+	effort, portable := portableEffort(reasoning)
+	if spec != nil && portable {
+		offered := false
+		for _, e := range spec.Efforts {
+			offered = offered || e == effort
+		}
+		if !offered {
+			return nil, "", false, nil, errors.New("reasoning effort is not offered by this route")
+		}
+	}
+	return reasoning, effort, portable, spec, nil
 }
 
 func protocolFor(r Route) (string, error) {
@@ -297,8 +408,14 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 	if has(settings, "json_schema_strict") && p != "chat" && p != "responses" {
 		return fail("json_schema_strict is only mapped for Chat Completions and Responses")
 	}
-	reasoning := routing["reasoning"]
-	effort, portable := portableEffort(reasoning)
+	reasoning, effort, portable, spec, err := resolveReasoning(routing, r, p, options)
+	if err != nil {
+		return fail(err.Error())
+	}
+	api, budgets := "", map[string]int{}
+	if spec != nil {
+		api, budgets = spec.API, spec.Budgets
+	}
 	body = Packet{}
 	base := strings.TrimRight(r.Endpoint, "/")
 	suffix := ""
@@ -361,7 +478,9 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 				body[k] = settings[k]
 			}
 		}
-		if portable && p == "chat" {
+		if portable && api == "chat_template" {
+			body["chat_template_kwargs"] = Packet{"enable_thinking": effort != "none"}
+		} else if portable && p == "chat" {
 			// Chat Completions takes a top-level string, not a reasoning object.
 			body["reasoning_effort"] = effort
 		} else if truthy(reasoning) {
@@ -374,7 +493,7 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 		if r.TokenLimitField != "" {
 			return fail("token_limit_field is not verified for this protocol")
 		}
-		if portable && effort != "none" {
+		if portable && effort != "none" && spec == nil {
 			return fail("Anthropic thinking needs a native thinking object; only effort none is portable")
 		}
 		if has(settings, "seed") {
@@ -404,8 +523,18 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 			body["stop_sequences"] = settings["stop"]
 		}
 		// Omitting thinking is model-dependent, so effort none disables it explicitly.
-		if portable {
+		if portable && effort == "none" {
 			body["thinking"] = Packet{"type": "disabled"}
+		} else if portable && api == "anthropic_effort" {
+			body["thinking"] = Packet{"type": "adaptive"}
+			config := Packet{}
+			for k, v := range object(body["output_config"]) {
+				config[k] = v
+			}
+			config["effort"] = effort
+			body["output_config"] = config
+		} else if portable { // anthropic_budget
+			body["thinking"] = Packet{"type": "enabled", "budget_tokens": budgets[effort]}
 		} else if truthy(reasoning) {
 			body["thinking"] = reasoning
 		}
@@ -417,7 +546,7 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 		if r.TokenLimitField != "" {
 			return fail("token_limit_field is not verified for this protocol")
 		}
-		if portable && effort != "none" {
+		if portable && effort != "none" && spec == nil {
 			return fail("Gemini thinking needs a native thinkingConfig; only effort none is portable")
 		}
 		generation := Packet{"maxOutputTokens": limit}
@@ -430,8 +559,12 @@ func prepare(packet Packet, r Route) (protocol, endpoint string, body Packet, er
 			generation["responseMimeType"] = "application/json"
 			generation["responseJsonSchema"] = schema
 		}
-		if portable {
+		if portable && effort == "none" {
 			generation["thinkingConfig"] = Packet{"thinkingBudget": 0}
+		} else if portable && api == "gemini_level" {
+			generation["thinkingConfig"] = Packet{"thinkingLevel": effort}
+		} else if portable { // gemini_budget
+			generation["thinkingConfig"] = Packet{"thinkingBudget": budgets[effort]}
 		} else if truthy(reasoning) {
 			generation["thinkingConfig"] = reasoning
 		}

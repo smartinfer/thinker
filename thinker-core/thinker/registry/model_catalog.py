@@ -256,6 +256,20 @@ def route_call_id(provider, model, suffix=""):
     return f"{_ROUTE_SHAPE[provider][0]}:{slug}{suffix}.chat"
 
 
+#: The provider API that carries a catalog model's reasoning effort (registry.schema.REASONING_APIS).
+REASONING_API = {"openai": "openai_effort", "anthropic": "anthropic_effort", "google": "gemini_level"}
+
+
+def reasoning_block(record):
+    """The route `reasoning` line for a catalog model: the levels it accepts and the API that carries them, with no
+    default (a call that names none sends nothing, the provider's own behaviour). None when the catalog lists no
+    levels for it or the provider has no mapped API."""
+    efforts, api = record.get("reasoning_efforts") or [], REASONING_API.get(record["provider"])
+    if not efforts or not api:
+        return None
+    return "    reasoning: { efforts: [" + ", ".join(efforts) + f"], api: {api} }}"
+
+
 def route_entry(record, *, call_id=None, reasoning_effort=None, max_output_tokens=None, aliases=()):
     """A registry route for a registered model: limits and price from the catalog record. A model without an
     exact official price gets no route (an unknown price is never written as zero)."""
@@ -299,6 +313,8 @@ def route_entry(record, *, call_id=None, reasoning_effort=None, max_output_token
         lines.append('    token_limit_field: "max_completion_tokens"')
     if reasoning_effort:
         lines.append(f'    reasoning_effort: "{reasoning_effort}"')
+    if reasoning_block(record):
+        lines.append(reasoning_block(record))
     if max_output_tokens:
         lines.append(f"    max_output_tokens: {int(max_output_tokens)}")
     if aliases:

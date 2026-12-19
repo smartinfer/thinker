@@ -40,6 +40,17 @@ def cases():
             "token_limit",
             "options_token_limit",
             "usage_no_thoughts",
+            "spec_effort",
+            "spec_none",
+            "spec_default",
+            "spec_default_native_options",
+            "spec_unoffered",
+            "spec_native_object",
+            "spec_budget",
+            "spec_wrong_api",
+            "spec_no_control",
+            "legacy_default",
+            "legacy_default_overridden",
         ):
             selected = route(protocol)
             request = packet()
@@ -51,6 +62,56 @@ def cases():
                 request["routing"] = {"reasoning": {"effort": "none"}}
             if variant == "portable_high":
                 request["routing"] = {"reasoning": {"effort": "high"}}
+            # Route reasoning blocks: the model's levels, default and provider API.
+            spec = {
+                "chat": {"efforts": ["none", "low", "high"], "api": "openai_effort"},
+                "responses": {"efforts": ["none", "low", "high", "xhigh"], "api": "openai_effort"},
+                "anthropic": {"efforts": ["none", "low", "medium", "high", "max"], "api": "anthropic_effort"},
+                "gemini": {"efforts": ["none", "low", "high"], "api": "gemini_level"},
+            }[protocol]
+            if variant.startswith("spec_"):
+                selected = route(protocol, reasoning=spec)
+            if variant == "spec_effort":
+                request["routing"] = {"reasoning": {"effort": "high"}}
+                if protocol == "anthropic":  # the effort joins the schema's output_config
+                    request["instructions"] = {"json_schema": {"type": "object"}}
+            if variant == "spec_none":
+                request["routing"] = {"reasoning": {"effort": "none"}}
+            if variant == "spec_default":
+                selected = route(protocol, reasoning={**spec, "default": "low"})
+            if variant == "spec_default_native_options":
+                selected = route(protocol, reasoning={**spec, "default": "low"})
+                request["provider_options"] = {
+                    "chat": {"reasoning_effort": "high"},
+                    "responses": {"reasoning": {"effort": "high"}},
+                    "anthropic": {"thinking": {"type": "adaptive"}},
+                    "gemini": {"safetySettings": []},
+                }[protocol]
+            if variant == "spec_unoffered":
+                request["routing"] = {"reasoning": {"effort": "minimal"}}
+            if variant == "spec_native_object":
+                request["routing"] = {"reasoning": {"type": "adaptive", "budget": 3}}
+            if variant == "spec_budget":
+                selected = route(protocol, reasoning={
+                    "chat": {"efforts": ["none", "high"], "api": "chat_template"},
+                    "responses": {"efforts": ["low"], "api": "openai_effort"},
+                    "anthropic": {"efforts": ["none", "low", "high"], "api": "anthropic_budget",
+                                  "budgets": {"low": 2048, "high": 16000}},
+                    "gemini": {"efforts": ["none", "low", "high"], "api": "gemini_budget",
+                               "budgets": {"low": 1024, "high": 8192}},
+                }[protocol])
+                request["routing"] = {"reasoning": {"effort": "low" if protocol == "responses" else "high"}}
+            if variant == "spec_wrong_api":
+                selected = route(protocol, reasoning={"efforts": ["low"], "api": "gemini_level" if protocol != "gemini"
+                                                      else "anthropic_effort"})
+            if variant == "spec_no_control":
+                selected = route(protocol, reasoning={"efforts": []})
+                request["routing"] = {"reasoning": {"effort": "none"}}
+            if variant == "legacy_default":
+                selected = route(protocol, reasoning_effort="medium")
+            if variant == "legacy_default_overridden":
+                selected = route(protocol, reasoning_effort="medium")
+                request["routing"] = {"reasoning": {}}
             if variant == "token_limit":
                 selected = route(protocol, token_limit_field="max_completion_tokens")
             if variant == "options_token_limit":

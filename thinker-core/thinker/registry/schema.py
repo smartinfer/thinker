@@ -9,7 +9,7 @@ Author: Anjan Goswami
 """
 
 from typing import Literal, Optional, List, Dict
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Modality = Literal["text","multimodal","vision","audio","video","embed","image_output"]
 Kind     = Literal["chat","embed","docai","image_generation"]
@@ -43,6 +43,66 @@ class ImagePrice(BaseModel):
     image_output_per_1m: Optional[float] = Field(default=None, ge=0.0)
     currency: str = "USD"
 
+#: Every effort word a call may send ({"effort": word}); a route lists the ones its model accepts.
+REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
+#: How each provider API carries a reasoning effort, and the wire protocols it applies to:
+#:   openai_effort    Chat Completions `reasoning_effort` / Responses `reasoning.effort`
+#:   chat_template    OpenAI-compatible servers: `chat_template_kwargs.enable_thinking` (none = off, else on)
+#:   anthropic_effort Messages `thinking {type: adaptive}` + `output_config.effort` (none = thinking disabled)
+#:   anthropic_budget Messages `thinking {type: enabled, budget_tokens: budgets[effort]}` (none = disabled)
+#:   gemini_level     generateContent `thinkingConfig.thinkingLevel` (none = thinkingBudget 0)
+#:   gemini_budget    generateContent `thinkingConfig.thinkingBudget: budgets[effort]` (none = 0)
+REASONING_APIS = {
+    "openai_effort": ("chat", "responses"),
+    "chat_template": ("chat",),
+    "anthropic_effort": ("anthropic",),
+    "anthropic_budget": ("anthropic",),
+    "gemini_level": ("gemini",),
+    "gemini_budget": ("gemini",),
+}
+
+
+def reasoning_spec_problem(spec) -> Optional[str]:
+    """None when a route's reasoning block is consistent, else the problem. Shared by the registry model and the
+    wire (thinker-go's reasoningSpecProblem is the same check), so a bad block is refused the same way everywhere."""
+    efforts, default, api, budgets = (spec.get("efforts") or [], spec.get("default"), spec.get("api"),
+                                      spec.get("budgets") or {})
+    bad = [e for e in efforts if e not in REASONING_EFFORTS]
+    if bad:
+        return f"unknown reasoning efforts {bad}"
+    if len(set(efforts)) != len(efforts):
+        return "duplicate reasoning efforts"
+    if default and default not in efforts:
+        return f"reasoning default {default!r} is not one of the route's efforts"
+    if efforts and api not in REASONING_APIS:
+        return f"reasoning api must be one of {', '.join(REASONING_APIS)}"
+    if api is not None and api not in REASONING_APIS:
+        return f"unknown reasoning api {api!r}"
+    if api in ("anthropic_budget", "gemini_budget"):
+        missing = [e for e in efforts if e != "none" and not (isinstance(budgets.get(e), int) and budgets[e] > 0)]
+        if missing:
+            return f"reasoning api {api} needs a positive token budget for {missing}"
+    return None
+
+
+class Reasoning(BaseModel):
+    """A route's reasoning control: the effort levels its model accepts ([] = not a reasoning model, or no control
+    exposed), the default sent when a call names none (None = send nothing, the provider's own behaviour), and the
+    provider API that carries it. A call may always send a native provider object instead."""
+    model_config = ConfigDict(extra="forbid")
+    efforts: List[str] = []
+    default: Optional[str] = None
+    api: Optional[str] = None
+    budgets: Dict[str, int] = {}
+
+    @model_validator(mode="after")
+    def _consistent(self):
+        problem = reasoning_spec_problem(self.model_dump())
+        if problem:
+            raise ValueError(problem)
+        return self
+
+
 class RegistryCall(BaseModel):
     call_id: str                                  # "provider:model.kind", e.g., "openai:gpt-4o-mini.chat"
     provider: str                                  # "openai"
@@ -57,6 +117,7 @@ class RegistryCall(BaseModel):
     endpoint: Optional[str] = None
     aliases: List[str] = []                        # ["openai:multimodal-cheap"]
     reasoning_effort: Optional[str] = None         # route-level default effort: none|low|medium|high (requires "reasoning_effort" cap)
+    reasoning: Optional[Reasoning] = None          # the model's reasoning levels, default and provider API (see Reasoning)
     max_output_tokens: Optional[int] = None        # route-level per-call output-token floor (reasoning models need headroom)
     # Explicit completion-limit parameter name. None keeps each protocol's
     # field; "max_completion_tokens" is verified for OpenAI Chat Completions

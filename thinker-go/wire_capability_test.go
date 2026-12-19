@@ -241,3 +241,23 @@ func TestGeminiUsageAbsentCountsMeanZero(t *testing.T) {
 		t.Fatalf("an invalid count must stay unknown: %v", r["usage"])
 	}
 }
+
+func TestReasoningSpecProblemMatchesPython(t *testing.T) {
+	for _, tc := range []struct {
+		spec ReasoningSpec
+		bad  bool
+	}{
+		{ReasoningSpec{Efforts: []string{"low", "turbo"}, API: "openai_effort"}, true},
+		{ReasoningSpec{Efforts: []string{"low", "low"}, API: "openai_effort"}, true},
+		{ReasoningSpec{Efforts: []string{"low"}, Default: "high", API: "openai_effort"}, true},
+		{ReasoningSpec{Efforts: []string{"low"}}, true},
+		{ReasoningSpec{Efforts: []string{}, API: "openai_responses"}, true},
+		{ReasoningSpec{Efforts: []string{"none", "low"}, API: "gemini_budget", Budgets: map[string]int{"low": 0}}, true},
+		{ReasoningSpec{Efforts: []string{}}, false},
+		{ReasoningSpec{Efforts: []string{"none", "low", "max"}, Default: "low", API: "anthropic_effort"}, false},
+	} {
+		if got := reasoningSpecProblem(&tc.spec) != ""; got != tc.bad {
+			t.Errorf("%+v: problem=%v, want %v", tc.spec, got, tc.bad)
+		}
+	}
+}
