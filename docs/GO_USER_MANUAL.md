@@ -190,6 +190,38 @@ pass the provider's own object (for example `{"type": "enabled", "budget_tokens"
 3.x cannot disable thinking; the provider rejects `none` there. Sources and the dates
 they were checked are in `spec/thinkerql-provider-apis.yaml`.
 
+#### Route reasoning metadata
+
+A route may declare its model's reasoning control (`Route.Reasoning`, JSON
+`reasoning`; the same block as the Python registry):
+
+```yaml
+reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort, default: medium }
+```
+
+- `efforts`: the levels the model accepts. `[]` means no reasoning control (not a
+  reasoning model): every portable effort is refused.
+- `default`: sent when a call has no `routing.reasoning`. Omitted means nothing is
+  sent (the provider's own behaviour). A default is never applied when
+  `provider_options` already carry a native reasoning setting, and an empty
+  `routing.reasoning: {}` suppresses it. The legacy route `reasoning_effort` is the
+  default when the block has none.
+- `api`: how the provider carries the effort. With a block, a portable effort must
+  be one of `efforts` (otherwise the call is refused before any request) and maps as:
+
+| `api` | Portable `{"effort": E}` becomes (`none`: off) |
+| --- | --- |
+| `openai_effort` | Chat `reasoning_effort: E`; Responses `reasoning: {"effort": E}` |
+| `chat_template` | `chat_template_kwargs: {"enable_thinking": E != "none"}` |
+| `anthropic_effort` | `thinking: {"type": "adaptive"}` + `output_config.effort: E` (`none`: `thinking: {"type": "disabled"}`) |
+| `anthropic_budget` | `thinking: {"type": "enabled", "budget_tokens": budgets[E]}` |
+| `gemini_level` | `thinkingConfig: {"thinkingLevel": E}` (`none`: `thinkingBudget: 0`) |
+| `gemini_budget` | `thinkingConfig: {"thinkingBudget": budgets[E]}` |
+
+A native object always passes through unchanged. Routes without a block keep the
+mapping in the table above. `tools/check_go_parity.py` checks Go against Python on
+every case.
+
 Multiple tools, raw tool arguments, tool results, native provider parts, Responses
 continuation, and optional provider settings follow the
 [packet reference](THINKERQL_V0_4.md). Multiple returned candidates remain in

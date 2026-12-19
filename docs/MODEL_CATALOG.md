@@ -47,6 +47,8 @@ those facts unknown.
 
 **Reasoning.** `reasoning_efforts` lists the levels the provider documents for the model, in increasing order, and
 `reasoning_default` the level used when none is given. Absent means the provider does not publish them.
+A generated route carries `reasoning: {efforts, api}` from these levels, without a default: the provider's own
+default is not written as Thinker's (see the route reasoning metadata in GO_USER_MANUAL.md).
 
 **Routes.** `thinker model route` renders a registry route from a registered record: limits and price from the
 catalog, the provider's adapter and payload style, reasoning effort only if the model lists it. It refuses a
