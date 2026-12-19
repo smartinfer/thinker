@@ -8,6 +8,7 @@ Unified, minimal LLM access with a registry-driven router and ThinkerQL request 
 
 Start with the [Python library user manual](docs/USER_MANUAL.md) for direct model
 calls, optional caller-owned output constraints, concurrency, errors, and tracing.
+Applications can [discover web sources and retrieve relevant pages](docs/USER_MANUAL.md#web-search-and-selective-page-retrieval) through Python or the JSON CLI.
 Automatic routing is deferred; debug tracing is off by default.
 
 The native [Go library and manual](docs/GO_USER_MANUAL.md) provide `ModelCall`

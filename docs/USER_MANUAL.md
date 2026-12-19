@@ -16,6 +16,7 @@ For the native Go interface, goroutines, and context cancellation, see the
 
 - [Installation](#installation)
 - [First model call](#first-model-call)
+- [Web search and selective page retrieval](#web-search-and-selective-page-retrieval)
 - [Function arguments and defaults](#function-arguments-and-defaults)
 - [Request packets](#request-packets)
 - [Optional output constraints](#optional-output-constraints)
@@ -596,3 +597,47 @@ need permission to bind a local socket, and optional MLX smoke tests may be skip
 See [the packet reference](THINKERQL_V0_4.md) for the full error taxonomy and
 [the request schema](../thinker-core/thinker/thinkerql/request_v0_4.schema.json)
 for the exact envelope definition.
+
+## Web search and selective page retrieval
+
+Use `web_search` to get ranked URLs, titles and short excerpts from Keenable or
+Exa. Choose the provider explicitly and export its `KEENABLE_API_KEY` or
+`EXA_API_KEY`. Thinker resolves the key through the same environment and
+credential-store lookup as model calls.
+
+Pass those results and the original information request to `web_read` whenever
+the app needs the underlying pages. The search query can be shorter than the
+information request. One call to your chosen Thinker chat route reviews the
+candidates together and gives a reason for each selection. Thinker validates the
+indices and fetches the selected URLs in one provider request. An empty search
+skips analysis. An empty selection skips the fetch.
+
+```python
+from thinker import web_read, web_search
+
+async def research(route):
+    hits = await web_search("Python 3.13 free threading", provider="exa", limit=8)
+    return await web_read(
+        "Find official instructions for enabling free threading in CPython 3.13 on Linux.",
+        hits, route=route, max_pages=2,
+    )
+```
+
+Each returned page includes its original source, the model's relevance reason,
+and either page text or a per-page error. Results keep the model's selection
+order. Providers can serve cached page text. The reason explains why the model
+chose to fetch a page based on its snippet. Applications can inspect the text
+and cite the source URL when forming their answer. `WebSearchError` from
+`thinker.web` signals provider or analysis failure.
+
+Any application that can run the Thinker CLI can exchange the same JSON. For
+example, save candidates now and read them later using a configured chat route.
+
+```sh
+thinker web search 'Python 3.13 free threading' --provider keenable > candidates.json
+thinker web read 'Find official CPython 3.13 setup instructions for Linux' \
+  --registry spec/registry.yaml --call openai:gpt-4o-mini.chat --max-pages 2 < candidates.json
+```
+
+Provider references are the [Keenable search and fetch guide](https://docs.keenable.ai/llms.txt),
+[Exa Search](https://exa.ai/docs/reference/search), and [Exa Contents](https://exa.ai/docs/reference/get-contents).
