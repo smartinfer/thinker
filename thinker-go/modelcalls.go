@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -20,10 +21,15 @@ import (
 // Options are immutable during calls and may be reused across goroutines.
 // Callbacks and supplied clients/stores must support concurrent use.
 type Options struct {
-	Client      *http.Client
-	Credentials func(context.Context, string) (string, error)
-	Recorder    *TraceRecorder
-	Debug       bool
+	// OnStream enables SSE and receives ordered provisional events synchronously.
+	// Authoritative status, usage and call identities come from ModelCall's result.
+	OnStream func(StreamEvent) error
+	// TransportAuth is for explicit caller-authenticated RoundTrippers.
+	TransportAuth bool
+	Client        *http.Client
+	Credentials   func(context.Context, string) (string, error)
+	Recorder      *TraceRecorder
+	Debug         bool
 	// Metrics receives detached, redacted scalar observations. Nil disables it.
 	Metrics func(context.Context, Packet) error
 	// MaxResponseBytes defaults to 16 MiB. A larger body returns partial bytes
@@ -143,24 +149,38 @@ func ModelCall(ctx context.Context, packet Packet, route Route, options Options)
 	}
 	callCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	credentials := options.Credentials
-	if credentials == nil {
-		credentials = EnvironmentCredentials
-	}
-	key, err = credentials(callCtx, route.Provider)
-	if callCtx.Err() != nil {
-		err = callCtx.Err()
-	}
-	if err != nil {
-		result["error"] = ClassifyError(ErrorInput{Err: err, Provider: route.Provider})
-		if errors.Is(err, context.Canceled) {
-			result["status"] = "cancelled"
+	if options.TransportAuth {
+		if options.Client == nil || options.Client.Transport == nil {
+			result["error"] = packetError("REQUEST_REJECTED", "transport authentication requires a custom transport")
+			return
 		}
-		return
+	} else {
+		credentials := options.Credentials
+		if credentials == nil {
+			credentials = EnvironmentCredentials
+		}
+		key, err = credentials(callCtx, route.Provider)
+		if callCtx.Err() != nil {
+			err = callCtx.Err()
+		}
+		if err != nil {
+			result["error"] = ClassifyError(ErrorInput{Err: err, Provider: route.Provider})
+			if errors.Is(err, context.Canceled) {
+				result["status"] = "cancelled"
+			}
+			return
+		}
+		if key == "" && route.Adapter != "openai_compatible_local" {
+			result["error"] = ClassifyError(ErrorInput{Provider: route.Provider, HTTPStatus: 401, Body: Packet{"message": "provider credential unavailable"}})
+			return
+		}
 	}
-	if key == "" && route.Adapter != "openai_compatible_local" {
-		result["error"] = ClassifyError(ErrorInput{Provider: route.Provider, HTTPStatus: 401, Body: Packet{"message": "provider credential unavailable"}})
-		return
+	if options.OnStream != nil {
+		endpoint, err = streamRequest(protocol, endpoint, body)
+		if err != nil {
+			result["error"] = packetError("REQUEST_REJECTED", err.Error())
+			return
+		}
 	}
 	encoded, err := json.Marshal(body)
 	if err != nil {
@@ -173,6 +193,9 @@ func ModelCall(ctx context.Context, packet Packet, route Route, options Options)
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if options.OnStream != nil {
+		req.Header.Set("Accept", "text/event-stream")
+	}
 	switch protocol {
 	case "anthropic":
 		req.Header.Set("x-api-key", key)
@@ -183,6 +206,11 @@ func ModelCall(ctx context.Context, packet Packet, route Route, options Options)
 		if key != "" {
 			req.Header.Set("Authorization", "Bearer "+key)
 		}
+	}
+	if options.TransportAuth {
+		req.Header.Del("x-api-key")
+		req.Header.Del("Authorization")
+		req.Header.Del("x-goog-api-key")
 	}
 	if options.Debug {
 		nativeRequest = Packet{"protocol": protocol, "url": endpoint, "headers": headersPacket(req.Header), "body": body, "raw_body_base64": base64.StdEncoding.EncodeToString(encoded), "raw_sha256": digest(encoded)}
@@ -209,13 +237,28 @@ func ModelCall(ctx context.Context, packet Packet, route Route, options Options)
 	if limit == int64(^uint64(0)>>1) {
 		limit--
 	}
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	var raw []byte
+	var readErr error
+	var wire bytes.Buffer
+	sse := options.OnStream != nil && resp.StatusCode == 200 && strings.HasPrefix(resp.Header.Get("Content-Type"), "text/event-stream")
+	if sse {
+		raw, readErr = readStream(io.TeeReader(io.LimitReader(resp.Body, limit+1), &wire), protocol, requestID, options.OnStream)
+		if int64(wire.Len()) > limit {
+			raw = wire.Bytes()
+		}
+	} else {
+		raw, readErr = io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	}
 	closeErr := resp.Body.Close()
 	if readErr == nil {
 		readErr = closeErr
 	}
 	if options.Debug {
-		nativeResponse = Packet{"http_status": resp.StatusCode, "headers": headersPacket(resp.Header), "raw_body_base64": base64.StdEncoding.EncodeToString(raw), "raw_sha256": digest(raw)}
+		captured := raw
+		if sse {
+			captured = wire.Bytes()
+		}
+		nativeResponse = Packet{"http_status": resp.StatusCode, "headers": headersPacket(resp.Header), "raw_body_base64": base64.StdEncoding.EncodeToString(captured), "raw_sha256": digest(captured)}
 	}
 	retainRaw := func() {
 		result["provider_data"] = Packet{"response": result["provider_data"], "raw_body_base64": base64.StdEncoding.EncodeToString(raw)}
@@ -224,6 +267,15 @@ func ModelCall(ctx context.Context, packet Packet, route Route, options Options)
 		result["status"] = "incomplete"
 		result["error"] = packetError("PROTOCOL_ERROR", "provider response exceeds MaxResponseBytes")
 		retainRaw()
+		return
+	}
+	if sse && readErr != nil && callCtx.Err() == nil {
+		result["status"] = "incomplete"
+		reason := "invalid stream"
+		if errors.Is(readErr, io.ErrUnexpectedEOF) {
+			reason = "interrupted stream"
+		}
+		result["error"] = packetError("PROTOCOL_ERROR", reason)
 		return
 	}
 	if readErr != nil {
