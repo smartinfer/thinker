@@ -5,7 +5,7 @@ calls:
     model_id: "gpt-4o-mini"
     kind: "chat"
     modality: "multimodal"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in","streaming"]
     limits: { max_input_tokens: 128000, max_output_tokens: 16384 }
     price: { input_per_1k: 0.00015, output_per_1k: 0.00060 }
     adapter: "openai"
@@ -17,7 +17,7 @@ calls:
     model_id: "gpt-4o"
     kind: "chat"
     modality: "multimodal"
-    caps: ["json_mode","tools","images_in"]
+    caps: ["json_mode","tools","images_in","streaming"]
     limits: { max_input_tokens: 128000, max_output_tokens: 16384 }
     price: { input_per_1k: 0.0025, output_per_1k: 0.010 }
     adapter: "openai"
@@ -40,7 +40,7 @@ calls:
     model_id: "claude-haiku-4-5-20251001"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming"]
     limits: { max_input_tokens: 200000, max_output_tokens: 64000 }
     price: { input_per_1k: 0.001, output_per_1k: 0.005 }
     adapter: "anthropic"
@@ -52,7 +52,7 @@ calls:
     model_id: "gpt-5.1"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 400000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.00125, output_per_1k: 0.01 }   # official, catalog-verified 2026-12-03 (was 0.0: unknown priced as free)
     adapter: "openai"
@@ -69,7 +69,7 @@ calls:
     model_id: "gemini-2.5-flash"
     kind: "chat"
     modality: "multimodal"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.0003, output_per_1k: 0.0025 }
     adapter: "gemini"
@@ -333,7 +333,7 @@ calls:
     model_id: "gpt-6-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "openai"
@@ -352,7 +352,7 @@ calls:
     model_id: "gpt-6-luna"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.0001, output_per_1k: 0.0005 }
     adapter: "openai"
@@ -369,7 +369,7 @@ calls:
     model_id: "gpt-6-astra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.01, output_per_1k: 0.05 }
     adapter: "openai"
@@ -390,7 +390,7 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "openai"
@@ -410,7 +410,7 @@ calls:
     model_id: "gpt-6.1-terra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.001, output_per_1k: 0.005 }
     adapter: "openai"
@@ -426,7 +426,7 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "openai"
@@ -438,7 +438,7 @@ calls:
     model_id: "gpt-6.1-terra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.001, output_per_1k: 0.005 }
     adapter: "openai"
@@ -455,7 +455,7 @@ calls:
     model_id: "gpt-6.2-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "openai"
@@ -472,7 +472,7 @@ calls:
     model_id: "gpt-6.2-astra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.008, output_per_1k: 0.04 }
     adapter: "openai"
@@ -492,7 +492,7 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "openai"
@@ -507,7 +507,7 @@ calls:
     model_id: "claude-opus-5-5"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.004, output_per_1k: 0.02 }
     adapter: "anthropic"
@@ -520,7 +520,7 @@ calls:
     model_id: "claude-fable-5-2"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.008, output_per_1k: 0.04 }
     adapter: "anthropic"
@@ -533,7 +533,7 @@ calls:
     model_id: "claude-sonnet-5-5"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
     price: { input_per_1k: 0.002, output_per_1k: 0.01 }
     adapter: "anthropic"
@@ -546,7 +546,7 @@ calls:
     model_id: "gemini-4-argon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
     price: { input_per_1k: 0.004, output_per_1k: 0.02 }
     adapter: "gemini"
@@ -559,7 +559,7 @@ calls:
     model_id: "gemini-4-carbon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
     price: { input_per_1k: 0.004, output_per_1k: 0.02 }
     adapter: "gemini"
@@ -572,7 +572,7 @@ calls:
     model_id: "gemini-4-hydrogen"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.0015, output_per_1k: 0.0075 }
     adapter: "gemini"
@@ -585,7 +585,7 @@ calls:
     model_id: "gemini-4-neon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.003, output_per_1k: 0.015 }
     adapter: "gemini"
@@ -602,7 +602,7 @@ calls:
     model_id: "gemini-3.1-pro-preview"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.002, output_per_1k: 0.012 }
     adapter: "gemini"
@@ -619,7 +619,7 @@ calls:
     model_id: "gemini-3.8-flash"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.00075, output_per_1k: 0.00375 }
     adapter: "gemini"
@@ -634,7 +634,7 @@ calls:
     model_id: "gemini-3.1-flash-lite"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.00025, output_per_1k: 0.0015 }
     adapter: "gemini"

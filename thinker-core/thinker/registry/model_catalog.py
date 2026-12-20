@@ -239,13 +239,13 @@ def _discover_api(provider, api_key, fetcher):
 _ROUTE_SHAPE = {   # provider -> (route provider, adapter, payload style, endpoint, base capabilities)
     "openai": ("openai", "openai", "chat_completions_v1", None,
                ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
-                "tool_result_continuation", "provider_continuation"]),
+                "tool_result_continuation", "provider_continuation", "streaming"]),
     "anthropic": ("anthropic", "anthropic", "messages_v1", None,
                   ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
-                   "tool_result_continuation"]),
+                   "tool_result_continuation", "streaming"]),
     "google": ("gemini", "gemini", "generateContent_v1beta", None,
                ["model_turn_v1", "json_mode", "json_schema", "tools", "multiple_tool_calls",
-                "tool_result_continuation", "provider_continuation"]),
+                "tool_result_continuation", "provider_continuation", "streaming"]),
     "together": ("together", "openai_compatible", "chat_completions_v1", "https://api.together.xyz/v1",
                  ["model_turn_v1", "multiple_tool_calls", "tool_result_continuation"]),
 }

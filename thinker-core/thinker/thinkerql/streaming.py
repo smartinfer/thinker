@@ -31,9 +31,9 @@ def prepare_stream(packet, route):
     if requested is not None and type(requested) is not bool:
         raise UnsupportedRequest("stream must be boolean")
     protocol, url, body = prepare(packet, route)
-    if protocol not in {"chat", "anthropic", "gemini"}:
+    if protocol not in {"chat", "responses", "anthropic", "gemini"}:
         raise UnsupportedRequest(
-            "Streaming supports chat_completions_v1, messages_v1 and generateContent_v1beta"
+            "Streaming supports chat_completions_v1, responses_v1, messages_v1 and generateContent_v1beta"
         )
     if (
         body.get("n", 1) != 1
@@ -113,6 +113,9 @@ class ProviderAccumulator:
             }
         elif protocol == "anthropic":
             self.native = {"content": [], "stop_reason": None}
+        elif protocol == "responses":
+            # the terminal event carries the complete response object; deltas are only provisional text
+            self.native = {"output": [], "status": None}
         else:
             self.native = {
                 "candidates": [{"index": 0, "content": {"role": "model", "parts": []}}]
@@ -295,6 +298,27 @@ class ProviderAccumulator:
         # Unknown future framing events remain available in provider_data.
         return []
 
+    def _responses(self, data):
+        kind = data.get("type")
+        if not isinstance(kind, str):
+            raise StreamProtocolError("Responses event without a type")
+        if kind == "response.output_text.delta":
+            delta = data.get("delta")
+            if not isinstance(delta, str):
+                raise StreamProtocolError("Invalid Responses text delta")
+            return [delta]
+        if kind in {"response.completed", "response.incomplete", "response.failed"}:
+            response = data.get("response")
+            if not isinstance(response, dict) or not isinstance(response.get("output", []), list):
+                raise StreamProtocolError("Invalid Responses terminal event")
+            if kind == "response.failed":
+                raise ProviderStreamError({"error": response.get("error") or {"message": "Response failed"}})
+            self.native = deepcopy(response)
+            self.native.setdefault("output", [])
+            self.has_usage = isinstance(response.get("usage"), dict)
+            self.finished = self.terminated = True
+        return []
+
     def _gemini(self, data):
         for field in ("usageMetadata", "promptFeedback"):
             if (
@@ -380,6 +404,7 @@ class ProviderAccumulator:
             "chat": {"stop", "tool_calls", "function_call"},
             "anthropic": {"end_turn", "stop_sequence", "tool_use"},
             "gemini": {"STOP"},
+            "responses": {"completed"},
         }
         if result["status"] == "completed" and reason not in successful[self.protocol]:
             result["status"] = "incomplete"

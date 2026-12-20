@@ -8,8 +8,9 @@ ordinary ThinkerQL result so callers keep their result, usage, cost and error ha
   since start, seconds to the first event), so a host can show that the call is alive;
 * stall detection: when no event arrives for ``stall_timeout_s``, the stream is closed and the call ends as a
   retryable ``STALLED`` failure, instead of waiting out the whole request timeout;
-* fallback: a route whose protocol cannot stream is called once with ``model_call`` (no network call is made by the
-  refused stream), and the result says so in ``metadata.transport``.
+* the catalog decides: only a route whose ``caps`` include ``"streaming"`` is streamed; any other route gets one
+  ordinary ``model_call`` (``metadata.transport == "non_streaming"``). A registered route whose request still cannot
+  stream (refused before any network call) falls back the same way (``"non_streaming_fallback"``).
 
 Still one request (or, on fallback, one request through ``model_call``): no retries, tools, history or provider
 fallback. Retrying a failed call is the host's decision.
@@ -82,6 +83,12 @@ async def model_call_streamed(
         if on_progress is not None:
             on_progress(dict(progress))
 
+    if "streaming" not in (route.caps or []):
+        # the catalog does not register this route as able to stream: one ordinary call
+        result = await model_call(packet, route=route, credentials=credentials, client=client, recorder=recorder,
+                                  debug=debug, metrics=metrics)
+        result.setdefault("metadata", {})["transport"] = "non_streaming"
+        return result
     result = None
     stream = model_stream(packet, route=route, credentials=credentials, client=client, recorder=recorder,
                           debug=debug, metrics=metrics)
