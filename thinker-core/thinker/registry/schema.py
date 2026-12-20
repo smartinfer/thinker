@@ -23,6 +23,10 @@ class Limits(BaseModel):
 class Price(BaseModel):
     input_per_1k: float = Field(ge=0.0)
     output_per_1k: float = Field(ge=0.0)
+    # prompt caching: reading a cached prefix, and writing one (Anthropic bills writes above the input rate).
+    # Unset means unknown: costs are then never understated (reads at the input rate, writes at 2x it).
+    cached_input_per_1k: Optional[float] = Field(default=None, ge=0.0)
+    cache_write_per_1k: Optional[float] = Field(default=None, ge=0.0)
 
 class ImageLimits(BaseModel):
     supported_sizes: List[str] = []

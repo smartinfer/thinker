@@ -117,7 +117,9 @@
       },
       "required": [],
       "dependentRequired": {
-        "json_schema_strict": ["json_schema"]
+        "json_schema_strict": [
+          "json_schema"
+        ]
       },
       "additionalProperties": false
     },
@@ -197,6 +199,26 @@
     },
     "metadata": {
       "type": "object"
+    },
+    "cache": {
+      "type": "object",
+      "description": "Prompt caching (optional). prompt: reuse the provider's processed prompt prefix on routes whose catalog caps include prompt_caching; ignored elsewhere. ttl: how long the provider keeps it where the provider lets the caller choose. key: a stable cache key for providers that route by key (default: derived from the cached prefix). A text part's cache_breakpoint marks where the reusable prefix ends; without one, the whole prompt is the prefix.",
+      "properties": {
+        "prompt": {
+          "type": "boolean"
+        },
+        "ttl": {
+          "enum": [
+            "5m",
+            "1h"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [
@@ -217,6 +239,10 @@
             },
             "text": {
               "type": "string"
+            },
+            "cache_breakpoint": {
+              "type": "boolean",
+              "description": "End of the reusable prompt prefix (prompt caching)."
             }
           },
           "required": [
