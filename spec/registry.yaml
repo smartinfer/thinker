@@ -5,9 +5,9 @@ calls:
     model_id: "gpt-4o-mini"
     kind: "chat"
     modality: "multimodal"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in","streaming","prompt_caching"]
     limits: { max_input_tokens: 128000, max_output_tokens: 16384 }
-    price: { input_per_1k: 0.00015, output_per_1k: 0.00060 }
+    price: { input_per_1k: 0.00015, output_per_1k: 0.00060, cached_input_per_1k: 0.000075 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     aliases: ["openai:multimodal-cheap"]
@@ -17,9 +17,9 @@ calls:
     model_id: "gpt-4o"
     kind: "chat"
     modality: "multimodal"
-    caps: ["json_mode","tools","images_in"]
+    caps: ["json_mode","tools","images_in","streaming","prompt_caching"]
     limits: { max_input_tokens: 128000, max_output_tokens: 16384 }
-    price: { input_per_1k: 0.0025, output_per_1k: 0.010 }
+    price: { input_per_1k: 0.0025, output_per_1k: 0.010, cached_input_per_1k: 0.00125 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     aliases: ["openai:strong-chat"]
@@ -40,7 +40,7 @@ calls:
     model_id: "claude-haiku-4-5-20251001"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 200000, max_output_tokens: 64000 }
     price: { input_per_1k: 0.001, output_per_1k: 0.005 }
     adapter: "anthropic"
@@ -52,9 +52,9 @@ calls:
     model_id: "gpt-5.1"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 400000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.00125, output_per_1k: 0.01 }   # official, catalog-verified 2026-12-03 (was 0.0: unknown priced as free)
+    price: { input_per_1k: 0.00125, output_per_1k: 0.01, cached_input_per_1k: 0.000125 }   # official, catalog-verified 2026-12-03 (was 0.0: unknown priced as free)
     adapter: "openai"
     payload_style: "chat_completions_v1"
     # GPT-5.x Chat Completions rejects max_tokens; the verified route
@@ -69,7 +69,7 @@ calls:
     model_id: "gemini-2.5-flash"
     kind: "chat"
     modality: "multimodal"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","images_in","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
     price: { input_per_1k: 0.0003, output_per_1k: 0.0025 }
     adapter: "gemini"
@@ -333,9 +333,9 @@ calls:
     model_id: "gpt-6-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0002, cache_write_per_1k: 0.005 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -352,9 +352,9 @@ calls:
     model_id: "gpt-6-luna"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.0001, output_per_1k: 0.0005 }
+    price: { input_per_1k: 0.0001, output_per_1k: 0.0005, cached_input_per_1k: 0.00001, cache_write_per_1k: 0.00025 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -369,9 +369,9 @@ calls:
     model_id: "gpt-6-astra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.01, output_per_1k: 0.05 }
+    price: { input_per_1k: 0.01, output_per_1k: 0.05, cached_input_per_1k: 0.001, cache_write_per_1k: 0.025 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -390,9 +390,9 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0001, cache_write_per_1k: 0.005 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -410,9 +410,9 @@ calls:
     model_id: "gpt-6.1-terra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.001, output_per_1k: 0.005 }
+    price: { input_per_1k: 0.001, output_per_1k: 0.005, cached_input_per_1k: 0.00005, cache_write_per_1k: 0.0025 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -426,9 +426,9 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0001, cache_write_per_1k: 0.005 }
     adapter: "openai"
     payload_style: "responses_v1"
     reasoning: { efforts: [low, medium, high, xhigh, max], api: openai_effort }
@@ -438,9 +438,9 @@ calls:
     model_id: "gpt-6.1-terra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.001, output_per_1k: 0.005 }
+    price: { input_per_1k: 0.001, output_per_1k: 0.005, cached_input_per_1k: 0.00005, cache_write_per_1k: 0.0025 }
     adapter: "openai"
     payload_style: "responses_v1"
     reasoning: { efforts: [none, low, medium, high, xhigh, max], api: openai_effort }
@@ -455,9 +455,9 @@ calls:
     model_id: "gpt-6.2-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0001, cache_write_per_1k: 0.005 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -472,9 +472,9 @@ calls:
     model_id: "gpt-6.2-astra"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.008, output_per_1k: 0.04 }
+    price: { input_per_1k: 0.008, output_per_1k: 0.04, cached_input_per_1k: 0.0004, cache_write_per_1k: 0.02 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -492,9 +492,9 @@ calls:
     model_id: "gpt-6.1-sol"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","reasoning_effort","streaming","prompt_caching"]
     limits: { max_input_tokens: 922000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0001, cache_write_per_1k: 0.005 }
     adapter: "openai"
     payload_style: "chat_completions_v1"
     token_limit_field: "max_completion_tokens"
@@ -507,9 +507,9 @@ calls:
     model_id: "claude-opus-5-5"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02, cached_input_per_1k: 0.0002, cache_write_per_1k: 0.008 }
     adapter: "anthropic"
     payload_style: "messages_v1"
 
@@ -520,9 +520,9 @@ calls:
     model_id: "claude-fable-5-2"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.008, output_per_1k: 0.04 }
+    price: { input_per_1k: 0.008, output_per_1k: 0.04, cached_input_per_1k: 0.0002, cache_write_per_1k: 0.016 }
     adapter: "anthropic"
     payload_style: "messages_v1"
     reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort }
@@ -533,9 +533,9 @@ calls:
     model_id: "claude-sonnet-5-5"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1000000, max_output_tokens: 128000 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.01 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.01, cached_input_per_1k: 0.0001, cache_write_per_1k: 0.004 }
     adapter: "anthropic"
     payload_style: "messages_v1"
     reasoning: { efforts: [low, medium, high, xhigh, max], api: anthropic_effort }
@@ -546,9 +546,9 @@ calls:
     model_id: "gemini-4-argon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
-    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02, cached_input_per_1k: 0.0002 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
 
@@ -559,9 +559,9 @@ calls:
     model_id: "gemini-4-carbon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 32768 }
-    price: { input_per_1k: 0.004, output_per_1k: 0.02 }
+    price: { input_per_1k: 0.004, output_per_1k: 0.02, cached_input_per_1k: 0.0002 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
     reasoning: { efforts: [low, medium, high], api: gemini_level }
@@ -572,9 +572,9 @@ calls:
     model_id: "gemini-4-hydrogen"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
-    price: { input_per_1k: 0.0015, output_per_1k: 0.0075 }
+    price: { input_per_1k: 0.0015, output_per_1k: 0.0075, cached_input_per_1k: 0.000075 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
     reasoning: { efforts: [low, medium, high, xhigh], api: gemini_level }
@@ -585,9 +585,9 @@ calls:
     model_id: "gemini-4-neon"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
-    price: { input_per_1k: 0.003, output_per_1k: 0.015 }
+    price: { input_per_1k: 0.003, output_per_1k: 0.015, cached_input_per_1k: 0.00015 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
 
@@ -602,9 +602,9 @@ calls:
     model_id: "gemini-3.1-pro-preview"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
-    price: { input_per_1k: 0.002, output_per_1k: 0.012 }
+    price: { input_per_1k: 0.002, output_per_1k: 0.012, cached_input_per_1k: 0.0002 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
     reasoning: { efforts: [low, medium, high], api: gemini_level }
@@ -619,9 +619,9 @@ calls:
     model_id: "gemini-3.8-flash"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
-    price: { input_per_1k: 0.00075, output_per_1k: 0.00375 }
+    price: { input_per_1k: 0.00075, output_per_1k: 0.00375, cached_input_per_1k: 0.000075 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
     reasoning: { efforts: [low, medium, high], api: gemini_level }
@@ -634,9 +634,9 @@ calls:
     model_id: "gemini-3.1-flash-lite"
     kind: "chat"
     modality: "text"
-    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation"]
+    caps: ["model_turn_v1","json_mode","json_schema","tools","multiple_tool_calls","tool_result_continuation","provider_continuation","streaming","prompt_caching"]
     limits: { max_input_tokens: 1048576, max_output_tokens: 65536 }
-    price: { input_per_1k: 0.00025, output_per_1k: 0.0015 }
+    price: { input_per_1k: 0.00025, output_per_1k: 0.0015, cached_input_per_1k: 0.000025 }
     adapter: "gemini"
     payload_style: "generateContent_v1beta"
     reasoning: { efforts: [minimal, low, medium, high], api: gemini_level }

@@ -1,6 +1,8 @@
 """ThinkerQL packet/native-envelope translation; no output validation or repair."""
 
+import hashlib
 import json
+import os
 from copy import deepcopy
 from urllib.parse import quote
 
@@ -98,7 +100,39 @@ def _string(value):
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-def _parts(message, protocol, provider):
+def prompt_cache(packet, route):
+    """The prompt caching this call asks for, or None. A packet's ``cache`` wins; otherwise THINKER_PROMPT_CACHE=on
+    turns it on for every call. Only routes whose catalog caps include ``prompt_caching`` are affected, so switching
+    it on can never change a call to a route that cannot cache."""
+    requested = packet.get("cache")
+    if requested is None:
+        if os.environ.get("THINKER_PROMPT_CACHE", "").strip().lower() not in {"1", "on", "true", "yes"}:
+            return None
+        requested = {"prompt": True}
+    if not requested.get("prompt") or "prompt_caching" not in (route.caps or []):
+        return None
+    if requested.get("key") is not None and len(requested["key"]) > 64:
+        raise UnsupportedRequest("cache.key must be at most 64 characters")
+    return {"ttl": requested.get("ttl"), "key": requested.get("key")}
+
+
+def _cache_key(packet, route, cache):
+    """A stable key for providers that route requests by key: the caller's, else a digest of the reusable prefix
+    (every part up to the last cache_breakpoint, or the whole prompt) on this route."""
+    if cache.get("key"):
+        return cache["key"]
+    texts = []
+    for message in packet["messages"]:
+        for part in message.get("parts", []):
+            texts.append(part.get("text", "") if part.get("type") == "text" else json.dumps(part, sort_keys=True))
+    marked = [i for i, (m, p) in enumerate((m, p) for m in packet["messages"] for p in m.get("parts", []))
+              if p.get("type") == "text" and p.get("cache_breakpoint")]
+    prefix = texts[: marked[-1] + 1] if marked else texts
+    digest = hashlib.sha256((route.call_id + "\0" + "\0".join(prefix)).encode("utf-8")).hexdigest()
+    return "thinker-" + digest[:40]
+
+
+def _parts(message, protocol, provider, cache_mark=None):
     parts = []
     for part in message.get("parts", []):
         if part["type"] == "provider":
@@ -112,6 +146,8 @@ def _parts(message, protocol, provider):
                 if protocol != "gemini"
                 else {"text": part["text"]}
             )
+            if cache_mark and part.get("cache_breakpoint"):     # Anthropic: the reusable prefix ends here
+                parts[-1]["cache_control"] = dict(cache_mark)
         elif part["type"] == "image_url" and protocol in {"responses", "chat"}:
             image = part["image_url"]
             parts.append(
@@ -164,6 +200,14 @@ def prepare(packet, route):
             "provider_options cannot replace packet identity, transcript, tools, or continuation"
         )
 
+    cache = prompt_cache(packet, route)
+    cache_mark = None
+    if cache and protocol == "anthropic":
+        cache_mark = {"type": "ephemeral", **({"ttl": cache["ttl"]} if cache.get("ttl") == "1h" else {})}
+        marked = sum(1 for m in packet["messages"] for p in m.get("parts", [])
+                     if p.get("type") == "text" and p.get("cache_breakpoint"))
+        if marked > 4:
+            raise UnsupportedRequest("Anthropic prompt caching allows at most 4 cache breakpoints")
     messages = deepcopy(packet["messages"])
     if packet.get("tool_results"):
         messages.append({"role": "tool", "tool_results": packet["tool_results"]})
@@ -176,7 +220,7 @@ def prepare(packet, route):
     native, systems = [], []
     for message in messages:
         role = message["role"]
-        parts = _parts(message, protocol, route.provider)
+        parts = _parts(message, protocol, route.provider, cache_mark)
         if role == "system" and protocol in {"anthropic", "gemini"}:
             systems.extend(parts)
             continue
@@ -475,6 +519,19 @@ def prepare(packet, route):
         ):
             raise UnsupportedRequest("Replay native provider parts for this continuation format")
         body["previous_response_id"] = continuation["response_id"]
+    if cache and protocol == "anthropic" and not any(
+            isinstance(b, dict) and "cache_control" in b
+            for m in body.get("messages", []) for b in (m.get("content") if isinstance(m.get("content"), list) else [])):
+        # no breakpoint marked: the whole prompt is the reusable prefix (its last content block ends it)
+        for m in reversed(body.get("messages", [])):
+            blocks = m.get("content")
+            if isinstance(blocks, list) and blocks and isinstance(blocks[-1], dict):
+                blocks[-1]["cache_control"] = dict(cache_mark)
+                break
+    elif cache and protocol in {"chat", "responses"} and route.provider == "openai":
+        body["prompt_cache_key"] = _cache_key(packet, route, cache)    # OpenAI caches automatically; the key keeps
+        #                                                              # requests that share a prefix together
+    # Gemini caches implicitly; nothing is sent.
     if not base:
         raise UnsupportedRequest("Provider endpoint is required")
     base = base.rstrip("/")

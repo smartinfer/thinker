@@ -462,8 +462,10 @@ def test_request_is_not_mutated_and_unsupported_protocol_never_calls_provider():
             events = [
                 e
                 async for e in model_stream(
-                    packet(),
-                    route=route("responses"),
+                    packet(provider_options={"n": 2}),
+                    # Responses now streams; a route whose request cannot stream (here: two candidates) still
+                    # never reaches the provider
+                    route=route("chat"),
                     client=client,
                     credentials=lambda _: "key",
                     metrics=False,
